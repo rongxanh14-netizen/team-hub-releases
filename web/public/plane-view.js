@@ -48,6 +48,7 @@ const planeView = (() => {
     if(!force&&Date.now()-fetched<240000)return;
     const id=++version;
     message='Đang đồng bộ Plane…';
+    streaming=true;
     const info=document.getElementById('planeInfo');
     if(info)info.textContent=message;
     pending=window.planeDesktop.plane('tasks');
@@ -62,7 +63,7 @@ const planeView = (() => {
     }catch{message='Chưa cập nhật được Plane. Bấm đồng bộ để thử lại.';}
     finally{
       if(id===version){
-        pending=null;
+        pending=null;streaming=false;clearTimeout(timer);timer=null;
         if(['dashboard','calendar'].includes(state.page)){
           autoSyncNeedsRender=true;
           paintAutoSync();
@@ -70,23 +71,24 @@ const planeView = (() => {
       }
     }
   }
-  if(typeof window!=='undefined')window.planeDesktop?.onPlaneProgress?.(data=>{
+  let streaming=false,timer;
+  window.planeDesktop.onPlaneProgress(data=>{
     if(!pending)return;
-    const incoming=mapPeople(data.issues,state.teamConfig.teams);
-    if(data.project){
+    if(data.issues.length){
+      const incoming=mapPeople(data.issues,state.teamConfig.teams);
       const ids=new Set(incoming.map(t=>t.id));
-      rows=rows.filter(t=>t.planeProject!==data.project&&!ids.has(t.id)).concat(incoming);
-    }else rows=incoming;
+      rows=rows.filter(t=>!ids.has(t.id)).concat(incoming);
+    }
     message=data.message;
-    const info=document.getElementById('planeInfo');
-    if(info)info.textContent=message;
-    if(!state.loading&&['calendar','dashboard'].includes(state.page)&&(!data.project||!fetched&&Date.now()-lastPaint>7000)){
-      lastPaint=Date.now();
+    document.getElementById('planeInfo').textContent=message;
+    if(!timer&&data.issues.length)timer=setTimeout(()=>{
+      timer=null;
+      if(!pending||state.page==='settings')return;
       autoSyncNeedsRender=true;
       paintAutoSync();
-    }
+    },450);
   });
-  let lastPaint=0;
+  function loading(){return streaming}
   function reset(){version++;rows=[];fetched=0;pending=null;message='';}
   const palette=['#00c7e6','#ff7452','#ffc400','#9583ed','#36b37e','#ef77bf','#438ef5','#ff991f'];
   const priorities={urgent:'#ae2e24',high:'#d04437',medium:'#ff942e',low:'#2869ba',none:'#626f86'};
@@ -133,5 +135,5 @@ const planeView = (() => {
     const teams=assignmentTeams(view);
     return !teams.length||teams.includes(team);
   }
-  return {allowedMember,prepare,refresh,reset,card,mapPeople,scoped};
+  return {loading,allowedMember,prepare,refresh,reset,card,mapPeople,scoped};
 })();

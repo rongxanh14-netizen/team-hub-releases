@@ -29,3 +29,25 @@ test('suppress upstream errors',async t=>{
  t.mock.method(global,'fetch',async()=>{throw Error(token)});
  const r=await call({action:'projects'});assert.equal(r.code,502);assert.deepEqual(r.data,{});
 });
+test('show other teams before a large project finishes and keep all pages',async()=>{
+ const calls=[],updates=[],window={};
+ let resolve;
+ const gate=new Promise(r=>resolve=r);
+ const fetch=async(_,o)=>{
+   const {project,cursor}=JSON.parse(o.body);
+   if(!project)return Response.json({results:Array.from({length:30},(_,i)=>({id:String(i)}))});
+   calls.push(project.id);
+   if(project.id==='0'&&cursor)await gate;
+   return Response.json({results:[{id:project.id+(cursor||'')}],cursor:project.id==='0'&&!cursor?'more':null});
+ };
+ require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal,setTimeout});
+ const client=window.planeDesktop;
+ await client.connect(token);
+ client.onPlaneProgress(u=>updates.push(u));
+ const result=client.plane();
+ await new Promise(r=>setImmediate(r));
+ assert.equal(new Set(calls.slice(0,30)).size,30);
+ assert.ok(updates.some(u=>u.issues[0].id==='29'));
+ resolve();
+ assert.equal((await result).issues.length,31);
+});

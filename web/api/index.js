@@ -23,7 +23,7 @@ module.exports=async(req,res)=>{
     if(tasks){
       url.searchParams.set('fields',fields);
       url.searchParams.set('expand','state,assignees,labels,created_by');
-      url.searchParams.set('per_page','150');
+      url.searchParams.set('per_page','500');
     }
     if(cursor)url.searchParams.set('cursor',cursor);
     const response=await fetch(url,{method:'GET',headers:{'X-API-Key':key,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)});

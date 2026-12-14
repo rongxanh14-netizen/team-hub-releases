@@ -161,9 +161,18 @@ function render(){
   $('#breadcrumb').textContent=(settingsPage?'Plane Hub':team)+' / '+title;
   $('#title').textContent=title+' '+team;
   $('#subtitle').textContent=settingsPage?'Tùy chỉnh Plane Hub Beta':p==='calendar'?'Chọn mã task để mở trên Plane.':'Tiến độ và khối lượng công việc theo thời hạn.';
-  if(settingsPage){settings();return;}
+  if(settingsPage){$('#notice').textContent='';settings();return;}
   planeView.prepare();controls();
   const tasks=filtered();
+  const missing=state.team!=='Plane'&&!teamRoster[state.team]?.length;
+  const notice=$('#notice');
+  notice.textContent=missing?'Chưa có danh sách thành viên của team này. ':planeView.loading()?'Đang tải task từ nhiều dự án. Số lượng sẽ thay đổi khi đồng bộ xong.':!tasks.length?'Không có task khớp khoảng ngày và bộ lọc hiện tại. ':'';
+  if((missing||!tasks.length)&&state.team!=='Plane'){
+    const link=document.createElement('a');
+    link.href='#team/plane/'+state.page;
+    link.textContent=' Xem Plane · Tất cả';
+    notice.append(link);
+  }
   $('#content').innerHTML=p==='calendar'?calendar(tasks):weeklyDashboard(tasks);
   if(p==='calendar'){
     
