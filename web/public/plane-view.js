@@ -74,6 +74,7 @@ const planeView = (() => {
   let streaming=false,timer;
   window.planeDesktop.onPlaneProgress(data=>{
     if(!pending)return;
+    const firstBatch=!rows.length;
     if(data.snapshot)rows=[];
     if(data.issues.length||data.removed?.length){
       const incoming=mapPeople(data.issues,state.teamConfig.teams);
@@ -88,7 +89,7 @@ const planeView = (() => {
       if(!pending||state.page==='settings')return;
       autoSyncNeedsRender=true;
       paintAutoSync();
-    },data.snapshot?0:250);
+    },data.snapshot||firstBatch?0:250);
   });
   function loading(){return streaming}
   function reset(){version++;rows=[];fetched=0;pending=null;message='';}

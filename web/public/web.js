@@ -2,11 +2,11 @@
 window.planeDesktop=(()=>{
   let validation=0;
   let token='',roster={},notify,first,local,cache,people;
-  async function pageOf(key,project,cursor,action=project?'tasks':'projects',compact=false){
+  async function pageOf(key,project,cursor,action=project?'tasks':'projects',compact=false,preview=false){
     const r=await fetch('/api/plane',{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
       signal:AbortSignal.timeout(35000),
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-      body:JSON.stringify({action,compact,project,cursor})});
+      body:JSON.stringify({action,compact,preview,project,cursor})});
     if(!r.ok)throw Error(String(r.status));
     return r.json();
   }
@@ -24,7 +24,7 @@ window.planeDesktop=(()=>{
     return list;
   }
   return {
-    profile:async()=>({version:'1.6.5 · Web',configured:!!token,roster}),
+    profile:async()=>({version:'1.6.6 · Web',configured:!!token,roster}),
     setScale:value=>document.documentElement.style.zoom=value/100,
     reportCSS:async()=> (await fetch('/style.css')).text(),
     onPlaneProgress:cb=>notify=cb,
@@ -70,16 +70,22 @@ window.planeDesktop=(()=>{
         if(items.size||preview)notify?.({snapshot:true,issues:[...items.values()],message:'Bản lưu trên máy · đang kiểm tra thay đổi…'});
         people=null;
         const covered=new Set([...items.values()].map(t=>t.planeProject));
-        projects.sort((a,b)=>Number(covered.has(a.id))-Number(covered.has(b.id)));
-        const queue=projects.map(project=>{
+
+        // Start with a cross-section of Plane's project order, so related projects don't block the whole view.
+        const groups=Array.from({length:4},(_,i)=>projects.slice(Math.floor(i*projects.length/4),Math.floor((i+1)*projects.length/4)));
+        const ordered=[];
+        for(let i=0;i<Math.ceil(projects.length/4);i++)for(const group of groups)if(group[i])ordered.push(group[i]);
+        ordered.sort((a,b)=>Number(covered.has(a.id))-Number(covered.has(b.id)));
+        const queue=ordered.map(project=>{
           const id=project.id;
-          const check=local?.stamps?.[id]&&local.updated?.[id]>Date.now()-86400000;
+          const check=typeof local?.stamps?.[id]==='string'&&local.updated?.[id]>Date.now()-86400000;
           if(check){stamps[id]=local.stamps[id];updated[id]=local.updated[id]}
-          return {project,cursor:null,seen:new Set(),retry:0,check,marks:[],ids:new Set()};
+          return {project,quick:!check&&!covered.has(id),cursor:null,seen:new Set(),retry:0,check,marks:[],ids:new Set()};
         });
         let started=0,failed=0,stop=false,resume=0;
+        let finished=0;
         const progress=(batch=[],extra='',removed=[])=>notify?.({issues:batch,removed,message:
-          extra||('Đang tải · '+started+'/'+projects.length+' dự án · '+items.size+' task')});
+          extra||(started<projects.length?'Task gần đây · '+started+'/'+projects.length+' dự án':'Đồng bộ lịch sử · '+finished+'/'+projects.length+' dự án xong')});
         function prune(id,keep){
           const removed=[];
           for(const [key,t] of items)if(t.planeProject===id&&!keep.has(key)){items.delete(key);removed.push(key)}
@@ -94,11 +100,11 @@ window.planeDesktop=(()=>{
             const job=queue.shift(),{project,cursor,seen,check}=job,id=project.id;
             let page;
             try{
-              page=await pageOf(token,project,cursor,check?'stamps':'tasks',true);
+              page=await pageOf(token,project,cursor,check?'stamps':'tasks',true,job.quick);
               if(!check&&page.results.length){
                 const members=await directory;
                 if(!members.size&&page.results.some(t=>t.owners?.length||t.creator)){
-                  page=await pageOf(token,project,cursor,'tasks',false);
+                  page=await pageOf(token,project,cursor,'tasks',false,job.quick);
                 }else{
                   const person=u=>members.get(u?.id)||u;
                   for(const t of page.results){
@@ -131,7 +137,10 @@ window.planeDesktop=(()=>{
               }
               progress(batch);schedule();
             }
-            if(page.cursor){
+            if(page.cursor&&job.quick){
+              // A Plane cursor belongs to a single page size. Restart the full pass only after all previews.
+              queue.push({project,quick:false,seen:new Set(),retry:0,check:false,marks:[],ids:new Set(),reloading:true});
+            }else if(page.cursor){
               if(seen.size>=100||seen.has(page.cursor))failed++;
               else queue.push({...job,cursor:page.cursor,retry:0});
             }else{
@@ -140,10 +149,10 @@ window.planeDesktop=(()=>{
                 if(signature!==stamps[id]){
                   delete stamps[id];
                   queue.unshift({project,seen:new Set(),retry:0,check:false,marks:[],ids:new Set(),reloading:true});
-                }
+                }else finished++;
                 progress();
               }else{
-                prune(id,job.ids);
+                finished++;prune(id,job.ids);
                 stamps[id]=signature;updated[id]=Date.now();
               }
             }

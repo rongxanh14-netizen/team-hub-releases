@@ -34,10 +34,10 @@ test('show other teams before a large project finishes and keep all pages',async
  let resolve;
  const gate=new Promise(r=>resolve=r);
  const fetch=async(_,o)=>{
-   const {project,cursor}=JSON.parse(o.body);
+   const {project,cursor,preview}=JSON.parse(o.body);
    if(!project)return Response.json({results:Array.from({length:30},(_,i)=>({id:String(i)}))});
    calls.push(project.id);
-   if(project.id==='0'&&cursor)await gate;
+   if(project.id==='0'&&!preview)await gate;
    return Response.json({results:[{id:project.id+(cursor||'')}],cursor:project.id==='0'&&!cursor?'more':null});
  };
  require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal,setTimeout,clearTimeout});
@@ -47,6 +47,7 @@ test('show other teams before a large project finishes and keep all pages',async
  const result=client.plane();
  await new Promise(r=>setImmediate(r));
  assert.equal(new Set(calls.slice(0,30)).size,30);
+ assert.equal(calls[30],'0');
  assert.ok(updates.some(u=>u.issues[0].id==='29'));
  resolve();
  assert.equal((await result).issues.length,31);
@@ -77,4 +78,12 @@ test('cached tasks render before remote checks, skip unchanged tasks, remove rev
  assert.equal((await c.plane()).issues.length,1);
  assert.equal(events[0].snapshot,true);assert.equal(events[0].issues.length,1);assert.equal(pages,0);
  assert.equal((await c.plane()).issues.length,0);assert.equal(pages,1);
+});
+
+test('preview loads fewer recent tasks and preserves the normal history size',async t=>{
+ const calls=[];
+ t.mock.method(global,'fetch',async url=>{calls.push(url);return Response.json({results:[]})});
+ for(const preview of [true,false])await call({action:'tasks',project:{id,name:'Test',identifier:'DEMO'},compact:true,preview});
+ assert.equal(calls[0].searchParams.get('order_by'),'-updated_at');
+ assert.deepEqual(calls.map(u=>u.searchParams.get('per_page')),['32','100']);
 });
