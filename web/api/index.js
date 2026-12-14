@@ -23,6 +23,7 @@ module.exports=async(req,res)=>{
     if(members)url.searchParams.set('per_page','100');
     if(tasks){
       url.searchParams.set('fields',light?'id,updated_at':fields);
+      if(!light)url.searchParams.set('order_by','-updated_at');
       if(!light)url.searchParams.set('expand',compact?'state,labels':'state,assignees,labels,created_by');
       url.searchParams.set('per_page',light?'1000':'100');
     }
@@ -36,8 +37,8 @@ module.exports=async(req,res)=>{
     const ref=value=>typeof value==='string'?{id:value}:value;
     const results=members?rows.filter(u=>uuid.test(u.id)).map(u=>({id:u.id,name:u.display_name||[u.first_name,u.last_name].filter(Boolean).join(' ')||'Thành viên Plane',picture:normalizeAvatar(u.avatar_url)})):
       light?[]:tasks?rows.map(row=>normalize({...row,assignees:(row.assignees||[]).map(ref),created_by:ref(row.created_by)},{id:project.id,name:project.name,identifier:project.identifier})).filter(Boolean):
-      rows.filter(row=>uuid.test(row.id)).map(({id,name,identifier,updated_at})=>updated_at?{id,name,identifier,updated_at}:{id,name,identifier});
-    if(action==='projects')results.sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+      rows.filter(row=>uuid.test(row.id)).sort((a,b)=>Number(!!a.archived_at)-Number(!!b.archived_at)||(b.total_members||0)-(a.total_members||0)||String(b.updated_at||'').localeCompare(String(a.updated_at||''))).map(({id,name,identifier,updated_at})=>updated_at?{id,name,identifier,updated_at}:{id,name,identifier});
+    
     return reply(200,{results,stamps,cursor:data.next_page_results?data.next_cursor:null,roster:!tasks&&!members&&!cursor&&rows.length?roster():undefined});
   }catch{return reply(502)}
 };

@@ -51,7 +51,7 @@ const planeView = (() => {
     streaming=true;
     const info=document.getElementById('planeInfo');
     if(info)info.textContent=message;
-    pending=window.planeDesktop.plane('tasks');
+    pending=Promise.resolve().then(()=>window.planeDesktop.plane('tasks'));
     try{
       const result=await pending;
       if(id!==version)return;
@@ -83,7 +83,7 @@ const planeView = (() => {
     message=data.message;
     document.getElementById('planeInfo').textContent=message;
     if(state.page!=='settings'&&document.getElementById('notice')&&!document.querySelector('#notice a'))document.getElementById('notice').textContent=message+' · Đang cập nhật dữ liệu.';
-    if(!timer&&(data.issues.length||data.removed?.length))timer=setTimeout(()=>{
+    if(!timer&&(data.snapshot||data.issues.length||data.removed?.length))timer=setTimeout(()=>{
       timer=null;
       if(!pending||state.page==='settings')return;
       autoSyncNeedsRender=true;

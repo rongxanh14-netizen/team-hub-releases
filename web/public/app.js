@@ -223,7 +223,7 @@ async function boot(){
     if(key){
       savedBefore=true;
       $('#notice').textContent='Đang tự kết nối Plane…';
-      await window.planeDesktop.connect(key);
+      await window.planeDesktop.restore(key);
       if(!location.hash||location.hash==='#settings')location.hash='team/plane/dashboard';
     }
   }catch{

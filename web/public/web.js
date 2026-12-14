@@ -1,5 +1,6 @@
 'use strict';
 window.planeDesktop=(()=>{
+  let validation=0;
   let token='',roster={},notify,first,local,cache,people;
   async function pageOf(key,project,cursor,action=project?'tasks':'projects',compact=false){
     const r=await fetch('/api/plane',{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
@@ -23,22 +24,34 @@ window.planeDesktop=(()=>{
     return list;
   }
   return {
-    profile:async()=>({version:'1.6.4 · Web',configured:!!token,roster}),
+    profile:async()=>({version:'1.6.5 · Web',configured:!!token,roster}),
     setScale:value=>document.documentElement.style.zoom=value/100,
     reportCSS:async()=> (await fetch('/style.css')).text(),
     onPlaneProgress:cb=>notify=cb,
+    async restore(key){
+      try{
+        cache=await rememberedPlane.cache(key);
+        local=await cache?.read();
+      }catch{}
+      if(!local?.roster||!local.issues?.length||!(local.validation>Date.now()-900000))return this.connect(key);
+      token=key;roster=local.roster;validation=local.validation;
+    },
     async connect(key){
       if(!/^plane_api_[a-zA-Z0-9_-]{16,256}$/.test(key))throw Error('401');
       let teams={};
       const directory=pages(key,null,null,'members').then(list=>new Map(list.filter(u=>u.name).map(u=>[u.id,u]))).catch(()=>new Map());
       const projects=await pages(key,null,r=>teams=r);
       if(!projects.length)throw Error('403');
-      token=key;roster=teams;first=projects;people=directory;local=null;cache=null;
+      validation=Date.now();token=key;roster=teams;first=projects;people=directory;local=null;cache=null;
     },
     async plane(){
       if(!token)return {issues:[],message:'Cần kết nối Plane.'};
       try{
+        const preview=local?.issues?.length&&validation>Date.now()-900000;
+        if(preview)notify?.({snapshot:true,issues:local.issues,message:'Bản lưu trên máy · đang kiểm tra thay đổi…'});
+        const directory=people||pages(token,null,null,'members').then(list=>new Map(list.map(u=>[u.id,u]))).catch(()=>new Map());
         const projects=first||await pages(token);
+        validation=Date.now();
         first=null;
         if(!cache&&typeof rememberedPlane!=='undefined'){
           try{cache=await rememberedPlane.cache(token);local=await cache?.read()}catch{}
@@ -47,17 +60,17 @@ window.planeDesktop=(()=>{
         const items=new Map((local?.issues||[]).filter(t=>valid.has(t.planeProject)).map(t=>[t.id,t]));
         const stamps={};
         const updated={};
-        const snapshot=()=>({at:Date.now(),issues:[...items.values()],stamps,updated});
+        const snapshot=()=>({at:Date.now(),roster,validation,issues:[...items.values()],stamps,updated});
         let saving=Promise.resolve(),timer;
         const save=()=>{
           if(!cache)return;
           saving=saving.then(()=>cache.write(snapshot())).catch(()=>{});
         };
         const schedule=()=>{if(cache&&!timer)timer=setTimeout(()=>{timer=null;save()},1800)};
-        if(items.size)notify?.({snapshot:true,issues:[...items.values()],message:'Bản lưu trên máy · đang kiểm tra thay đổi…'});
-        const members=await (people||pages(token,null,null,'members').then(list=>new Map(list.map(u=>[u.id,u]))).catch(()=>new Map()));
+        if(items.size||preview)notify?.({snapshot:true,issues:[...items.values()],message:'Bản lưu trên máy · đang kiểm tra thay đổi…'});
         people=null;
-        const person=u=>members.get(u?.id)||u;
+        const covered=new Set([...items.values()].map(t=>t.planeProject));
+        projects.sort((a,b)=>Number(covered.has(a.id))-Number(covered.has(b.id)));
         const queue=projects.map(project=>{
           const id=project.id;
           const check=local?.stamps?.[id]&&local.updated?.[id]>Date.now()-86400000;
@@ -80,7 +93,21 @@ window.planeDesktop=(()=>{
             }
             const job=queue.shift(),{project,cursor,seen,check}=job,id=project.id;
             let page;
-            try{page=await pageOf(token,project,cursor,check?'stamps':'tasks',members.size>0)}
+            try{
+              page=await pageOf(token,project,cursor,check?'stamps':'tasks',true);
+              if(!check&&page.results.length){
+                const members=await directory;
+                if(!members.size&&page.results.some(t=>t.owners?.length||t.creator)){
+                  page=await pageOf(token,project,cursor,'tasks',false);
+                }else{
+                  const person=u=>members.get(u?.id)||u;
+                  for(const t of page.results){
+                    if(t.owners)t.owners=t.owners.map(person);
+                    t.creator=person(t.creator);
+                  }
+                }
+              }
+            }
             catch(e){
               if(e.message==='401'){stop=true;return}
               if(e.message==='429'&&job.retry++<2){
@@ -100,8 +127,6 @@ window.planeDesktop=(()=>{
             if(!check){
               const batch=page.results;
               for(const t of batch){
-                if(t.owners)t.owners=t.owners.map(person);
-                t.creator=person(t.creator);
                 items.set(t.id,t);job.ids.add(t.id);
               }
               progress(batch);schedule();
@@ -131,7 +156,7 @@ window.planeDesktop=(()=>{
         return {issues:local.issues,message:failed?'Chưa tải đủ '+failed+'/'+projects.length+' dự án. Bấm ↻ để thử lại.':''};
       }catch(e){
         if(e.message==='401'||e.message==='403'){
-          local=null;await cache?.clear().catch(()=>{});
+          local=null;validation=0;await cache?.clear().catch(()=>{});
           return {issues:[],message:'Kiểm tra khóa và quyền Plane trong Cài đặt.'};
         }
         return {message:e.message==='429'?'Plane đang giới hạn yêu cầu. Thử lại sau một phút.':'Chưa đồng bộ được Plane. Bấm ↻ để thử lại.'};
