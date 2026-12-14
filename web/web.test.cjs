@@ -1,0 +1,31 @@
+const test=require('node:test'),assert=require('node:assert/strict'),api=require('./api');
+const token='plane_api_'+'x'.repeat(32),id='12345678-1234-1234-1234-123456789012';
+async function call(body,auth=token,method='POST'){
+ const result={setHeader(k,v){this[k]=v},status(code){this.code=code;return this},json(data){this.data=data}};
+ await api({method,headers:{authorization:'Bearer '+auth},body},result);
+ assert.match(result['Cache-Control'],/no-store/);
+ return result;
+}
+test('only authenticated reads',async()=>{
+ assert.equal((await call({},token,'PATCH')).code,405);
+ assert.equal((await call({},'')).code,401);
+ assert.equal((await call({action:'save'})).code,400);
+ assert.equal((await call({action:'tasks',project:{id:'../'}})).code,400);
+});
+test('isolate keys and limit returned fields',async t=>{
+ const seen=[];
+ t.mock.method(global,'fetch',async (url,opts)=>{
+  assert.equal(url.origin,'https://pm.growx.vn');
+  assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');
+  seen.push(opts.headers['X-API-Key']);
+  return Response.json({results:[{id,name:'Demo',identifier:'MTG',sequence_id:1,secret:token}]});
+ });
+ const project={id,name:'Demo',identifier:'MTG'};
+ const a=await call({action:'projects'}),b=await call({action:'tasks',project},token+'b');
+ assert.deepEqual(seen,[token,token+'b']);assert.deepEqual(a.data.results,[project]);
+ assert.equal(b.data.results[0].summary,'Demo');assert.ok(!JSON.stringify([a,b]).includes(token));
+});
+test('suppress upstream errors',async t=>{
+ t.mock.method(global,'fetch',async()=>{throw Error(token)});
+ const r=await call({action:'projects'});assert.equal(r.code,502);assert.deepEqual(r.data,{});
+});

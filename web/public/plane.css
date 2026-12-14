@@ -1,0 +1,29 @@
+.workspace-link{display:flex;align-items:center;justify-content:space-between;color:var(--text);text-decoration:none;font-weight:600;background:var(--s2);padding:9px 12px;border:1px solid var(--line);border-radius:9px}
+.workspace-link span{color:var(--muted)}
+.christmas{--accent:#168774;--success:#6de2b9}
+.christmas .brand .logo{background:#b32e43;color:white}
+.christmas .brand small,.christmas #holiday{color:#ffe2ae;border-color:#a87052;background:#482631}
+.christmas .team-children button.active{background:#1c544c;color:#e1fff1}
+.christmas .calendar-task-card{background:#193d40;border-color:#386063}
+.christmas .calendar-task-card:hover{border-color:#92ceb3}
+.christmas .card-dropdown{background:#123235;border-color:#42706b}
+.christmas .sidebar-scroll .christmas-tree{min-height:92px}
+.christmas .page-title{position:relative;z-index:1;pointer-events:none}
+#planeInfo{max-width:42vw;white-space:normal}
+#filters{flex-wrap:wrap}
+.project-chart{display:grid;gap:12px;max-height:390px;overflow:auto}
+.project-chart div{display:grid;grid-template-columns:1fr auto;gap:5px}
+.project-chart i{grid-column:1/-1;background:var(--accent);height:7px;border-radius:6px}
+.plane-details[aria-busy=true]::after{content:'Đang cập nhật…';display:block;padding:6px;color:var(--secondary)}
+.settings-grid .actions{flex-wrap:wrap}
+#connectionInfo{font-size:13px;color:var(--secondary);margin-top:1em}
+body:not(.christmas) #musicToggle{display:none}
+#musicToggle{min-width:76px;white-space:nowrap}
+#musicToggle[aria-pressed=true]{color:#ffe4a2;background:#25463c;border-color:#738260}
+.christmas #christmasTree{cursor:pointer}
+#christmasTree:focus-visible{outline:2px solid #ffe4a2;outline-offset:-3px}
+@media(max-width:1150px){#planeInfo{max-width:24vw}}
+
+#settingsNav.update-ready::after{content:"↑ Cập nhật";margin-left:auto;color:#14c794;font-weight:700}
+
+.plane-row button:disabled{opacity:1;cursor:default;pointer-events:none} #connect input{min-width:0;width:100%;padding:10px;border-radius:8px} #connect button,#disconnect{background:#087b60;color:white;border:0;border-radius:8px;padding:10px 16px;margin-top:12px;cursor:pointer} .panel .hint{line-height:1.5}

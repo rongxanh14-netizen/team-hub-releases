@@ -9,8 +9,7 @@
       "use": "@vercel/node",
       "config": {
         "includeFiles": [
-          "public/planner-epics.js",
-          "*.js"
+          "plane.js"
         ]
       }
     },
@@ -32,7 +31,10 @@
     },
     {
       "src": "/api/(.*)",
-      "dest": "/api/index.js"
+      "dest": "/api/index.js",
+      "headers": {
+        "Cache-Control": "private, no-store"
+      }
     },
     {
       "src": "/",

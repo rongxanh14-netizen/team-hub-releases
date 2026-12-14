@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 131" fill="none">
+  <style>
+    .glow {
+      opacity: .24;
+      animation: light-pulse var(--period, 4.6s) var(--delay, 0s) ease-in-out infinite;
+    }
+    @keyframes light-pulse {
+      0%, 100% { opacity: .18; }
+      50% { opacity: .65; }
+    }
+    :root:has(#still:target) .glow { animation: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .glow { animation: none; }
+    }
+  </style>
+  <g id="still"/>
+  <defs>
+    <linearGradient id="wire" gradientUnits="userSpaceOnUse" x1="8" x2="592">
+      <stop stop-color="#83a19a" stop-opacity="0"/>
+      <stop offset=".12" stop-color="#83a19a"/>
+      <stop offset=".88" stop-color="#83a19a"/>
+      <stop offset="1" stop-color="#83a19a" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <g id="bulb">
+      <path d="M-3 0h6v6h-6z" fill="#243a38"/>
+      <path d="M0 4c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9Z" fill="currentColor"/>
+      <path d="M-2.4 8.2a5.5 5.5 0 0 0-3 3.9" stroke="#fff6d9" stroke-opacity=".65" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M8 14Q299 165 592 48M8 45Q299 138 592 15" stroke="url(#wire)" stroke-width="1.45"/>
+  <g transform="translate(77 46) rotate(20)" color="#ffd472" style="--delay:-.7s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+  <g transform="translate(150 77) rotate(8)" color="#f36162" style="--delay:-3.1s;--period:5.3s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+  <g transform="translate(220 88) rotate(8)" color="#f59b8f" style="--delay:-1.5s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+  <g transform="translate(292 85) rotate(-2)" color="#65c2b8" style="--delay:-3.9s;--period:5.1s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+  <g transform="translate(365 100) rotate(-5)" color="#a8cc78" style="--delay:-.4s;--period:5.2s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+  <g transform="translate(445 63) rotate(-12)" color="#ffd472" style="--delay:-2.7s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+  <g transform="translate(520 73) rotate(-16)" color="#f36162" style="--delay:-1.8s;--period:5.4s">
+    <circle class="glow" cy="11" r="13" fill="currentColor" filter="url(#soft)"/>
+    <use href="#bulb"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 'use strict';
-// Shared by dashboard, suggestions, sample validation and the Jira write gate.
+// Shared by dashboard, suggestions, sample validation and label validation.
 const LabelRules=(()=>{
  const contexts=['EVENT','GAMECONCEPT','WEB-LDP'];
  const canonical=value=>String(value||'').trim().toUpperCase().replace(/\s/g,'').replace(/^GAMCONCEPT$/,'GAMECONCEPT');
@@ -15,3 +15,4 @@ const LabelRules=(()=>{
  return {canonical,normalize,difficulty,valid,message};
 })();
 if(typeof module!=='undefined')module.exports=LabelRules;
+

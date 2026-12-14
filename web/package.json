@@ -1,13 +1,9 @@
 {
   "name": "team-hub-guest",
-  "version": "1.5.4",
+  "version": "1.6.0",
   "private": true,
   "scripts": {
-    "start": "node server.js",
     "test": "node --test *.test.cjs"
-  },
-  "dependencies": {
-    "express": "4.22.3"
   },
   "engines": {
     "node": "22.x"

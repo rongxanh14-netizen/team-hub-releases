@@ -1,0 +1,214 @@
+body.christmas {
+  --bg: #0e232c;
+  --s1: #112d32;
+  --s2: #17383c;
+  --s3: #204246;
+  --line: #2a4b50;
+  --text: #f3f9f9;
+  --muted: #a8c3c6;
+  --secondary: #cce1e1;
+  background: radial-gradient(ellipse at 62% -18%, #1b544a 0, transparent 65%),
+    linear-gradient(165deg, #143e3a, var(--bg) 85%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+.christmas .sidebar {
+  background: linear-gradient(180deg, #112e30, #0d212a);
+}
+
+.christmas .sidebar-scroll {
+  display: flex;
+  flex-direction: column;
+}
+
+.christmas .sidebar-scroll > * {
+  flex-shrink: 0;
+}
+
+.christmas-tree {
+  display: none;
+}
+
+.christmas .sidebar-scroll .christmas-tree {
+  display: block;
+  flex: 1 0 0;
+  width: min(100%, 186px);
+  min-height: 58px;
+  max-height: 216px;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: url("christmas-tree.svg") center / contain no-repeat;
+  transition: transform 240ms ease;
+}
+
+.christmas .christmas-tree:hover {
+  transform: scale(1.08);
+}
+
+.sidebar-collapsed .christmas .christmas-tree {
+  flex: 0 0 45px;
+  min-height: 45px;
+}
+
+.christmas:is(.calendar-page, .dashboard-page) main > header {
+  position: relative;
+  container-type: inline-size;
+}
+
+@container (min-width: 950px) {
+  .christmas:is(.calendar-page, .dashboard-page) main > header::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 53%;
+    width: clamp(330px, calc(100% - 690px), 540px);
+    aspect-ratio: 600 / 131;
+    transform: translateX(-50%);
+    background: url("christmas-lights.svg") center top / contain no-repeat;
+    pointer-events: none;
+  }
+}
+
+.winter-snow {
+  display: none;
+}
+
+.christmas .winter-snow {
+  display: block;
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.winter-snow::before,
+.winter-snow::after {
+  content: "";
+  position: absolute;
+  inset: -420px -160px 0;
+  background-repeat: repeat;
+}
+
+.winter-snow::before {
+  background-image:
+    radial-gradient(circle at 35px 38px, #e5f7ffb8 0, transparent 2.7px),
+    radial-gradient(circle at 154px 126px, #d3edf970 0, transparent 1.7px),
+    radial-gradient(circle at 231px 226px, #e5f7ffa0 0, transparent 2.2px),
+    radial-gradient(circle at 91px 332px, #d3edf97a 0, transparent 1.6px),
+    radial-gradient(circle at 287px 395px, #e5f7ff98 0, transparent 2.4px);
+  background-size: 340px 420px;
+  animation: winter-snowfall 32s linear infinite;
+}
+
+.winter-snow::after {
+  background-image:
+    radial-gradient(circle at 78px 108px, #f6feff 0, #c3dfefb0 1.6px, transparent 4px),
+    radial-gradient(circle at 361px 186px, #f6feffd9 0, #c3dfef90 1.3px, transparent 3.5px),
+    radial-gradient(circle at 224px 322px, #f6fefff0 0, #c3dfef90 1.8px, transparent 4.5px);
+  background-size: 420px 420px;
+  animation: winter-snowfall 22s -8s linear infinite;
+}
+
+.winter-snow > span {
+  position: absolute;
+  top: -26px;
+  left: var(--flake-x);
+  color: #e5f7ff;
+  opacity: .52;
+  font: var(--flake-size) / 1 "Segoe UI Symbol", system-ui, sans-serif;
+  animation: winter-flake var(--flake-time) var(--flake-delay) linear infinite;
+}
+
+@keyframes winter-snowfall {
+  0%   { transform: translate(0, 0); }
+  50%  { transform: translate(32px, 210px); }
+  100% { transform: translate(0, 420px); }
+}
+
+@keyframes winter-flake {
+  from { transform: translate(0, 0) rotate(-24deg); }
+  to   { transform: translate(62px, calc(100vh + 52px)) rotate(88deg); }
+}
+
+.christmas .calendar,
+.christmas .dash-kpi {
+  position: relative;
+}
+
+.christmas .calendar::before,
+.christmas .dash-kpi::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: -5px;
+  inset-inline: 0;
+  height: 16px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, #f7fdff 15%, #e7f5ff 53%, #b1d3e3 100%);
+  clip-path: shape(from 0 63%,
+    curve to 12% 12% with 1% 18% / 5% 1%,
+    curve to 29% 22% with 19% 25% / 24% 33%,
+    curve to 48% 13% with 37% 3% / 43% 3%,
+    curve to 69% 26% with 55% 24% / 62% 41%,
+    curve to 87% 11% with 76% 9% / 82% 5%,
+    curve to 100% 49% with 95% 13% / 98% 21%,
+    curve to 88% 72% with 100% 85% / 94% 84%,
+    curve to 69% 85% with 81% 61% / 76% 87%,
+    curve to 46% 65% with 59% 84% / 55% 60%,
+    curve to 25% 75% with 37% 70% / 32% 87%,
+    curve to 10% 69% with 20% 65% / 15% 58%,
+    curve to 0 63% with 4% 86% / 0 87%,
+    close);
+}
+
+.christmas .calendar::before {
+  height: 20px;
+  inset-inline: -1px;
+}
+
+.christmas .calendar .day-heading {
+  background: transparent;
+}
+
+.christmas.calendar-page .calendar-day-count {
+  color: #bcf0e4;
+}
+
+.christmas.dashboard-page .dash-kpi.dash-total {
+  background: linear-gradient(135deg, #265951, #1a3a46);
+  border-color: #527d7a;
+}
+
+.christmas.dashboard-page .dash-total small {
+  color: #d9efec;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas .sidebar-scroll .christmas-tree {
+    background-image: url("christmas-tree.svg#still");
+    transition: none;
+    transform: none;
+  }
+
+  @container (min-width: 950px) {
+    .christmas:is(.calendar-page, .dashboard-page) main > header::after {
+      background-image: url("christmas-lights.svg#still");
+    }
+  }
+
+  .winter-snow::before,
+  .winter-snow::after {
+    animation: none;
+  }
+
+  .winter-snow > span {
+    animation: none;
+    top: var(--flake-top);
+  }
+}
