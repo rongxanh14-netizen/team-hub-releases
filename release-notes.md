@@ -1,17 +1,12 @@
-## macOS 1.5.6 — Ghi nhớ đăng nhập không giới hạn
-- Thay nhánh lưu khóa trên Mac bằng Keychain thông qua công cụ /usr/bin/security có sẵn của Apple, không phụ thuộc danh tính ký của Electron safeStorage.
-- Email/API token được mã hóa AES-256-GCM; khóa nằm trong Keychain. Không lưu token hay khóa mã hóa dạng văn bản vào file, log hoặc tham số dòng lệnh.
-- Ghi nhớ không có ngày hết hạn trong Team Hub. Khôi phục khi mở app kể cả cookie đã hết hạn hoặc bị xóa; chỉ app desktop được phép khôi phục.
-- Khi phiên 8 giờ hết hạn, tự xác thực lại bằng thông tin đã ghi nhớ và tiếp tục thao tác, không bắt nhập API lại.
-- Mất mạng hoặc Keychain đang khóa không xóa thông tin đã lưu. Hiển thị tùy chọn Ghi nhớ trên app thay vì âm thầm ẩn.
-- Đăng xuất sẽ xóa thông tin ghi nhớ. Vẫn cần nhập API mới nếu Jira thu hồi/hết hạn token hoặc người dùng xóa dữ liệu app/Keychain.
+## Team Hub 1.6.0 chuyển sang Plane Hub Beta
 
-### Cài trên Mac
-Tải **Team-Hub-1.5.6-macOS-universal.dmg** (Intel và Apple Silicon), đóng app, kéo Team Hub vào Applications và thay bản cũ. Bật **Ghi nhớ đăng nhập** khi đăng nhập. Bản cũ chưa lưu thành công thì cần nhập email/API một lần sau khi nâng cấp.
+Bản này thay giao diện Jira bằng Plane. Nếu bạn vẫn cần Jira, hãy hoãn cập nhật.
 
-Kiểm thử bao gồm Keychain thật trên macOS trong kho test riêng, đọc lại qua tiến trình mới, giả lập nhiều năm sau, tự khôi phục phiên, logout và lỗi mạng. Không thử bằng API Jira cá nhân trên CI.
+- Xem và chỉnh sửa task Plane từ Dashboard và Calendar. Thay đổi trong menu được gửi ngay lên Plane.
+- Thêm giao diện Giáng sinh và nhạc nền. Bấm cây thông hoặc nút Nhạc để bật/tắt.
+- Giữ thư mục dữ liệu Team Hub và kênh cập nhật hiện tại.
 
-Chưa có Developer ID/notarization; cập nhật bằng DMG, chưa bảo đảm tự cài cập nhật trong app Mac.
+### Kết nối lần đầu
+Nếu chưa kết nối, mở Cài đặt → Kết nối Plane và nhập khóa API cá nhân từ clipboard hoặc CSV. Khóa được mã hóa trên máy. Mỗi người dùng khóa của mình. Không gửi khóa vào phần bình luận hoặc báo lỗi.
 
-### Windows
-Giữ bộ cài và kênh cập nhật **Windows 1.5.4**. Không có cấu hình team hay API Jira cá nhân trong source/bộ cài công khai.
+Bản cài Team Hub có thể kiểm tra cập nhật trong Cài đặt. Nếu dùng bản portable hoặc macOS không thể tự cài, hãy tải bộ cài phù hợp ở bên dưới.

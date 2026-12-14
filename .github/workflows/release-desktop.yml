@@ -1,6 +1,9 @@
-name: Build and release Team Hub macOS
+name: Build and release Team Hub
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [team-hub-source.zip]
 permissions:
   contents: read
 concurrency:
@@ -8,53 +11,67 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify and extract reviewed source
+        shell: bash
         run: |
-          python3 - <<'PY'
+          python - <<'PY'
           import hashlib, zipfile
           data = open('team-hub-source.zip','rb').read()
-          assert hashlib.sha256(data).hexdigest() == 'a04734d059770c830941e0d1b5aacd416bbc670dee1dbc787bc5891f99d5b965'
+          assert hashlib.sha256(data).hexdigest() == 'a2b391fdbd56f3467f4bc6be05a533cf21fa4fe9ca8c3c3ded433131fe26a680'
           zipfile.ZipFile('team-hub-source.zip').extractall('app')
           PY
       - run: npm ci
         working-directory: app
-      - name: Test authentication and storage
+      - name: Test Plane and update behavior
         working-directory: app
-        run: node --test mac-keychain.test.js session-restore.test.js account-auth.test.js credential-crypto.test.js remember-login.test.js login-ui.test.js desktop-server.test.js
-      - name: Build macOS universal
+        shell: bash
+        run: |
+          for file in desktop/*.cjs public/*.js; do node --check "$file"; done
+          node --test *.test.cjs
+      - if: runner.os == 'Windows'
+        run: npm run dist:win
+        working-directory: app
+      - if: runner.os == 'macOS'
         working-directory: app
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           sips -z 512 512 desktop/assets/icon.png --out desktop/assets/icon.png
           npm run dist:mac
-      - name: Verify packaged fix
+      - name: Verify packaged app
+        working-directory: app
+        shell: bash
         run: |
-          test -f outputs/team-hub-desktop/Team-Hub-1.5.6-macOS-universal.dmg
-          test -f outputs/team-hub-desktop/Team-Hub-1.5.6-macOS-universal.zip
-          test -f outputs/team-hub-desktop/latest-mac.yml
           node - <<'JS'
-          const asar=require('./app/node_modules/@electron/asar');
-          const file='outputs/team-hub-desktop/mac-universal/Team Hub.app/Contents/Resources/app.asar';
-          const p=JSON.parse(asar.extractFile(file,'package.json'));
-          if(p.version!=='1.5.6'||p.localPreview)throw Error('Wrong package');
-          if(!asar.extractFile(file,'desktop/mac-keychain.cjs').toString().includes('THK2'))throw Error('Missing fix');
+          const fs=require('fs'),asar=require('@electron/asar'),dir='../outputs/team-hub-desktop/';
+          const mac=process.platform==='darwin';
+          const file=dir+(mac?'mac-universal/Team Hub.app/Contents/Resources/':'win-unpacked/resources/');
+          const p=JSON.parse(asar.extractFile(file+'app.asar','package.json'));
+          if(p.version!=='1.6.0'||p.name!=='tepaylink-team-hub'||!fs.readFileSync(file+'app-update.yml','utf8').includes('team-hub-releases'))throw Error('Wrong update target');
+          for(const name of ['desktop/main.cjs','desktop/updater.cjs','public/app.js','public/christmas-music.mp3','desktop/mac-keychain.cjs']){
+            if(!asar.extractFile(file+'app.asar',name).equals(fs.readFileSync(name)))throw Error(name);
+          }
           JS
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-macOS
+          name: desktop-${{ runner.os }}
           if-no-files-found: error
           path: |
+            outputs/team-hub-desktop/*.exe
             outputs/team-hub-desktop/*.dmg
             outputs/team-hub-desktop/*.zip
             outputs/team-hub-desktop/*.blockmap
-            outputs/team-hub-desktop/latest-mac.yml
+            outputs/team-hub-desktop/latest*.yml
   publish:
     needs: build
     runs-on: ubuntu-latest
@@ -66,15 +83,21 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
-      - name: Preserve current Windows update channel and publish macOS
+      - name: Verify update feeds and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.5.4 -p 'latest.yml' -p 'Team-Hub-Setup-1.5.4.exe' -p 'Team-Hub-Setup-1.5.4.exe.blockmap' -D release-assets
-          cp team-hub-source.zip release-assets/Team-Hub-Source-1.5.6.zip
-          test -f release-assets/latest-mac.yml
-          test -f release-assets/latest.yml
-          gh release create v1.5.6 --draft --target "$GITHUB_SHA" --title "Team Hub 1.5.6 — macOS: Ghi nhớ không giới hạn" --notes-file release-notes.md
-          gh release upload v1.5.6 release-assets/*
-          gh release edit v1.5.6 --draft=false --latest
-
+          cd release-assets
+          for feed in latest.yml latest-mac.yml; do
+            grep -q '^version: 1\.6\.0$' "$feed"
+            file=$(awk '/^path: / {print $2}' "$feed")
+            test "$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)" = "$(awk '/^sha512: / {print $2}' "$feed")"
+          done
+          test -s Team-Hub-Setup-1.6.0.exe
+          test -s Team-Hub-1.6.0-macOS-universal.zip
+          test -s Team-Hub-1.6.0-macOS-universal.dmg
+          cd ..
+          cp team-hub-source.zip release-assets/Team-Hub-Source-1.6.0.zip
+          gh release create v1.6.0 --draft --target "$GITHUB_SHA" --title "Team Hub 1.6.0 — Plane Hub Beta" --notes-file release-notes.md
+          gh release upload v1.6.0 release-assets/*
+          gh release edit v1.6.0 --draft=false --latest
