@@ -36,3 +36,5 @@ header .view-only{margin:0 auto 0 12px}
 .view-fields dt{color:var(--muted)}
 .view-fields dd{margin:0;overflow-wrap:anywhere}
 #detail .dialog-top button{font-size:22px;min-width:36px}
+
+#connect .remember{display:flex;align-items:center;gap:8px;margin:14px 0 4px}#connect #remember{width:16px;height:16px;accent-color:#0ab98c}

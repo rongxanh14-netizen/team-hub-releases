@@ -23,7 +23,7 @@ window.planeDesktop=(()=>{
     return list;
   }
   return {
-    profile:async()=>({version:'1.6.2 · Web',configured:!!token,roster}),
+    profile:async()=>({version:'1.6.3 · Web',configured:!!token,roster}),
     setScale:value=>document.documentElement.style.zoom=value/100,
     reportCSS:async()=> (await fetch('/style.css')).text(),
     onPlaneProgress:cb=>notify=cb,
