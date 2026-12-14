@@ -74,19 +74,21 @@ const planeView = (() => {
   let streaming=false,timer;
   window.planeDesktop.onPlaneProgress(data=>{
     if(!pending)return;
-    if(data.issues.length){
+    if(data.snapshot)rows=[];
+    if(data.issues.length||data.removed?.length){
       const incoming=mapPeople(data.issues,state.teamConfig.teams);
-      const ids=new Set(incoming.map(t=>t.id));
+      const ids=new Set([...incoming.map(t=>t.id),...(data.removed||[])]);
       rows=rows.filter(t=>!ids.has(t.id)).concat(incoming);
     }
     message=data.message;
     document.getElementById('planeInfo').textContent=message;
-    if(!timer&&data.issues.length)timer=setTimeout(()=>{
+    if(state.page!=='settings'&&document.getElementById('notice')&&!document.querySelector('#notice a'))document.getElementById('notice').textContent=message+' · Đang cập nhật dữ liệu.';
+    if(!timer&&(data.issues.length||data.removed?.length))timer=setTimeout(()=>{
       timer=null;
       if(!pending||state.page==='settings')return;
       autoSyncNeedsRender=true;
       paintAutoSync();
-    },450);
+    },data.snapshot?0:250);
   });
   function loading(){return streaming}
   function reset(){version++;rows=[];fetched=0;pending=null;message='';}

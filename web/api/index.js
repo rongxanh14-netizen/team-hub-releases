@@ -1,5 +1,5 @@
 'use strict';
-const {fields,normalize,uuid}=require('../plane');
+const {fields,normalize,uuid,picture:normalizeAvatar}=require('../plane');
 const root='https://pm.growx.vn/api/v1/workspaces/mtg/projects/';
 function roster(){
   try{
@@ -14,16 +14,17 @@ module.exports=async(req,res)=>{
   const key=/^Bearer (plane_api_[a-zA-Z0-9_-]{16,256})$/.exec(req.headers.authorization||'')?.[1];
   if(!key)return reply(401);
   try{
-    const {action,project,cursor}=req.body||{};
-    const tasks=action==='tasks';
-    if(!tasks&&action!=='projects')return reply(400);
+    const {action,project,cursor,compact}=req.body||{};
+    const light=action==='stamps',members=action==='members',tasks=action==='tasks'||light;
+    if(!members&&!tasks&&action!=='projects')return reply(400);
     if(tasks&&(!project||typeof project.id!=='string'||!uuid.test(project.id)||typeof project.name!=='string'||typeof project.identifier!=='string'))return reply(400);
     if(cursor!=null&&(typeof cursor!=='string'||cursor.length>512))return reply(400);
-    const url=new URL(tasks?root+project.id+'/work-items/':root);
+    const url=new URL(members?'../members/':tasks?project.id+'/work-items/':'',root);
+    if(members)url.searchParams.set('per_page','100');
     if(tasks){
-      url.searchParams.set('fields',fields);
-      url.searchParams.set('expand','state,assignees,labels,created_by');
-      url.searchParams.set('per_page','500');
+      url.searchParams.set('fields',light?'id,updated_at':fields);
+      if(!light)url.searchParams.set('expand',compact?'state,labels':'state,assignees,labels,created_by');
+      url.searchParams.set('per_page',light?'1000':'100');
     }
     if(cursor)url.searchParams.set('cursor',cursor);
     const response=await fetch(url,{method:'GET',headers:{'X-API-Key':key,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)});
@@ -31,8 +32,12 @@ module.exports=async(req,res)=>{
     const data=await response.json();
     const rows=Array.isArray(data)?data:data.results;
     if(!Array.isArray(rows)||data.next_page_results&&!data.next_cursor)return reply(502);
-    const results=tasks?rows.map(row=>normalize(row,{id:project.id,name:project.name,identifier:project.identifier})).filter(Boolean):
-      rows.filter(row=>uuid.test(row.id)).map(({id,name,identifier})=>({id,name,identifier}));
-    return reply(200,{results,cursor:data.next_page_results?data.next_cursor:null,roster:!tasks&&!cursor&&rows.length?roster():undefined});
+    const stamps=tasks?rows.map(row=>row.id+':'+row.updated_at):undefined;
+    const ref=value=>typeof value==='string'?{id:value}:value;
+    const results=members?rows.filter(u=>uuid.test(u.id)).map(u=>({id:u.id,name:u.display_name||[u.first_name,u.last_name].filter(Boolean).join(' ')||'Thành viên Plane',picture:normalizeAvatar(u.avatar_url)})):
+      light?[]:tasks?rows.map(row=>normalize({...row,assignees:(row.assignees||[]).map(ref),created_by:ref(row.created_by)},{id:project.id,name:project.name,identifier:project.identifier})).filter(Boolean):
+      rows.filter(row=>uuid.test(row.id)).map(({id,name,identifier,updated_at})=>updated_at?{id,name,identifier,updated_at}:{id,name,identifier});
+    if(action==='projects')results.sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+    return reply(200,{results,stamps,cursor:data.next_page_results?data.next_cursor:null,roster:!tasks&&!members&&!cursor&&rows.length?roster():undefined});
   }catch{return reply(502)}
 };

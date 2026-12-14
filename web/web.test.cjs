@@ -40,7 +40,7 @@ test('show other teams before a large project finishes and keep all pages',async
    if(project.id==='0'&&cursor)await gate;
    return Response.json({results:[{id:project.id+(cursor||'')}],cursor:project.id==='0'&&!cursor?'more':null});
  };
- require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal,setTimeout});
+ require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal,setTimeout,clearTimeout});
  const client=window.planeDesktop;
  await client.connect(token);
  client.onPlaneProgress(u=>updates.push(u));
@@ -57,4 +57,24 @@ test('web cannot mutate Plane even with a valid-shaped key',async t=>{
  for(const method of ['PATCH','DELETE','PUT'])assert.equal((await call({action:'tasks'},token,method)).code,405);
  for(const action of ['edit','save','create','delete','update'])assert.equal((await call({action})).code,400);
  assert.equal(upstream.mock.callCount(),0);
+});
+
+test('cached tasks render before remote checks, skip unchanged tasks, remove revoked and deleted items',async()=>{
+ let pages=0,checks=0;
+ const window={},events=[];
+ const fetch=async(_,options)=>{
+   const {action}=JSON.parse(options.body);
+   if(action==='projects')return Response.json({results:[{id:'p',identifier:'MTG',name:'Demo'}]});
+   if(action==='members')return Response.json({results:[{id:'m',name:'Demo'}]});
+   if(action==='stamps')return Response.json({results:[],stamps:++checks===1?['t:1']:[]});
+   pages++;return Response.json({results:[],stamps:[]});
+ };
+ const saved={issues:[{id:'t',planeProject:'p'},{id:'hidden',planeProject:'not-allowed'}],updated:{p:Date.now()},stamps:{p:'t:1'}};
+ const rememberedPlane={cache:async()=>({read:async()=>saved,write:async()=>{}})};
+ require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal,setTimeout,clearTimeout,rememberedPlane});
+ const c=window.planeDesktop;
+ await c.connect(token);c.onPlaneProgress(e=>events.push(e));
+ assert.equal((await c.plane()).issues.length,1);
+ assert.equal(events[0].snapshot,true);assert.equal(events[0].issues.length,1);assert.equal(pages,0);
+ assert.equal((await c.plane()).issues.length,0);assert.equal(pages,1);
 });

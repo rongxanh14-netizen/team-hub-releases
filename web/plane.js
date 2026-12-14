@@ -30,4 +30,4 @@ function normalize(row, project) {
     owners:(row.assignees||[]).map(person).filter(Boolean), creator:person(row.created_by)
   };
 }
-module.exports={normalize,fields,uuid};
+module.exports={normalize,fields,uuid,picture};

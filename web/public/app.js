@@ -128,7 +128,7 @@ function paintAutoSync(){
   for(const [el,y,x] of scrolls){const item=el.isConnected?el:$('.calendar-wrap');if(item){item.scrollTop=y;item.scrollLeft=x;}}
 }
 function settings(){
-  $('#content').innerHTML='<div class="settings-grid"><section class="panel"><h2>Giao diện</h2><label class="field">Chủ đề<select id="theme"><option value="christmas">Giáng sinh</option><option value="dark">Tối</option><option value="light">Sáng</option></select></label><label class="field">Tỷ lệ hiển thị<select id="scale">'+[75,90,100,110,125].map(n=>'<option value="'+n+'">'+n+'%</option>').join('')+'</select></label></section><section class="panel"><h2>Kết nối Plane</h2><p class="hint">pm.growx.vn · MTG · Chỉ xem. Khóa cá nhân đi qua máy chủ Vercel để đọc Plane. Chỉ ghi nhớ trên thiết bị cá nhân. Người dùng chung hồ sơ trình duyệt có thể xem dữ liệu.</p><div id="login"></div><p role="status" id="connectionInfo"></p></section></div>';
+  $('#content').innerHTML='<div class="settings-grid"><section class="panel"><h2>Giao diện</h2><label class="field">Chủ đề<select id="theme"><option value="christmas">Giáng sinh</option><option value="dark">Tối</option><option value="light">Sáng</option></select></label><label class="field">Tỷ lệ hiển thị<select id="scale">'+[75,90,100,110,125].map(n=>'<option value="'+n+'">'+n+'%</option>').join('')+'</select></label></section><section class="panel"><h2>Kết nối Plane</h2><p class="hint">pm.growx.vn · MTG · Chỉ xem. Khóa cá nhân đi qua máy chủ Vercel để đọc Plane. Khi tự kết nối, khóa và task được lưu mã hóa trong trình duyệt. Chỉ dùng trên thiết bị cá nhân. Người dùng chung hồ sơ trình duyệt có thể xem dữ liệu.</p><div id="login"></div><p role="status" id="connectionInfo"></p></section></div>';
   $('#login').innerHTML=state.connection?'<button id="disconnect">Ngắt kết nối và quên khóa</button>':'<form id="connect" autocomplete="off"><label class="field">Khóa API Plane<input type="password" id="key" required autocomplete="off" placeholder="plane_api_…"></label><label class="remember"><input type="checkbox" id="remember"> Tự kết nối khi mở web trên trình duyệt này</label><button type="submit">Kết nối Plane</button></form>';
   if(state.connection)$('#disconnect').onclick=async()=>{
     try{await rememberedPlane.clear();location.reload()}
@@ -175,7 +175,7 @@ function render(){
   const tasks=filtered();
   const missing=state.team!=='Plane'&&!teamRoster[state.team]?.length;
   const notice=$('#notice');
-  notice.textContent=missing?'Chưa có danh sách thành viên của team này. ':planeView.loading()?'Đang tải task từ nhiều dự án. Số lượng sẽ thay đổi khi đồng bộ xong.':!tasks.length?'Không có task khớp khoảng ngày và bộ lọc hiện tại. ':'';
+  notice.textContent=missing?'Chưa có danh sách thành viên của team này. ':planeView.loading()?$('#planeInfo').textContent+' · Đang cập nhật dữ liệu.':!tasks.length?'Không có task khớp khoảng ngày và bộ lọc hiện tại. ':'';
   if((missing||!tasks.length)&&state.team!=='Plane'){
     const link=document.createElement('a');
     link.href='#team/plane/'+state.page;
