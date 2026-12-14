@@ -1,4 +1,4 @@
-# Plane Hub Beta · Team Hub Web 1.6.1
+# Plane Hub Beta · Team Hub Web 1.6.2
 
 Production https://team-hub-dashboard-phi.vercel.app/ follows the web directory on main. The desktop release pipeline is independent.
 

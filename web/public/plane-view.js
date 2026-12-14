@@ -107,7 +107,7 @@ const planeView = (() => {
     const code=t.key.replace(/^Plane · /,'');
     const title='<a class="task-card-title" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="Mở trên Plane · '+esc(code)+'">'+esc(t.summary)+'</a>';
     const reporter=t.reporter?.displayName||'Không rõ người tạo';
-    const meta='<div class="task-card-meta"><a class="task-key-link" href="'+esc(t.url)+'" title="Mở trên Plane '+esc(t.key)+'" target="_blank" rel="noopener"><svg width="10" height="10" viewBox="0 0 12 12" aria-label="Plane"><path fill="currentColor" d="M1 1h10L1 11zm5 9 5-5v5z"/></svg> '+esc(code)+'</a><span class="task-reporter" title="Người tạo: '+esc(reporter)+'"><span aria-hidden="true">♟</span> '+esc(reporter)+'</span></div>';
+    const meta='<div class="task-card-meta"><a class="task-key-link" data-plane-view="'+esc(t.id)+'" href="'+esc(t.url)+'" title="Xem chi tiết '+esc(t.key)+'" target="_blank" rel="noopener"><svg width="10" height="10" viewBox="0 0 12 12" aria-label="Plane"><path fill="currentColor" d="M1 1h10L1 11zm5 9 5-5v5z"/></svg> '+esc(code)+'</a><span class="task-reporter" title="Người tạo: '+esc(reporter)+'"><span aria-hidden="true">♟</span> '+esc(reporter)+'</span></div>';
     const field=()=> ' type="button" disabled';
     const assignee='<button class="task-assignee-chip"'+field('assignee','Người thực hiện: '+full)+' style="--person-color:'+personColor(owner?.accountId)+'" title="Người thực hiện: '+esc(full)+'"><span class="task-avatar">'+(avatar?'<img src="'+esc(avatar)+'" alt="'+esc(owner.displayName)+'" referrerpolicy="no-referrer" loading="lazy">':esc(initials(owner?.displayName)))+'</span><span>'+esc(compact?full:short)+'</span></button>';
     const article='<article class="calendar-task-card" data-card="'+esc(t.key)+'" aria-label="'+esc(t.key)+'">';
@@ -126,6 +126,32 @@ const planeView = (() => {
       '<a class="task-epic-chip plane-tint" style="--plane-color:'+projectColor(project)+'" href="https://pm.growx.vn/mtg/projects/'+encodeURIComponent(t.planeProject)+'/issues/" target="_blank" rel="noopener" title="Dự án Plane: '+esc(project)+'"><i></i>'+esc(project)+'</a></div>'+
       '<div class="task-card-labels"><div class="task-label-heading"><span>Phân loại:</span>'+start+'</div>'+labels+'</div></article>'+assignee+'</div>';
   }
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('a[data-plane-view]');
+    if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    const task=rows.find(row=>row.id===link.dataset.planeView);
+    if(!task)return;
+    event.preventDefault();
+    const date=value=>value?value.slice(0,10).split('-').reverse().join('/'):'Chưa đặt';
+    const fields=[
+      ['Dự án',task.project.name],
+      ['Trạng thái',task.status.original||task.status.name],
+      ['Ưu tiên',task.priority.name],
+      ['Người thực hiện',task.people.map(p=>p.displayName).join(', ')||'Chưa giao'],
+      ['Người tạo',task.reporter?.displayName],
+      ['Ngày bắt đầu',date(task.startDate)],
+      ['Hạn hoàn thành',date(task.duedate)],
+      ['Nhãn',task.labels.join(' · ')]
+    ];
+    const dialog=document.getElementById('detail');
+    document.getElementById('detailContent').innerHTML=
+      '<div class="dialog-top"><span class="view-only">Chỉ xem</span><button type="button" aria-label="Đóng" autofocus>×</button></div>'+
+      '<a target="_blank" rel="noopener" href="'+esc(task.url)+'">'+esc(task.key)+' ↗</a>'+
+      '<h2 id="detailTitle">'+esc(task.summary)+'</h2><dl class="view-fields">'+
+      fields.map(([name,value])=>'<dt>'+name+'</dt><dd>'+esc(value||'—')+'</dd>').join('')+'</dl>';
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.showModal();
+  });
   function assignmentTeams(view){
     if(!view.team||view.team==='Plane')return [];
     if(view.team==='Planner'&&view.page==='calendar'&&view.unscheduled)return ['Design','Video'];

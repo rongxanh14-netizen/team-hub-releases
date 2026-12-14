@@ -51,3 +51,10 @@ test('show other teams before a large project finishes and keep all pages',async
  resolve();
  assert.equal((await result).issues.length,31);
 });
+
+test('web cannot mutate Plane even with a valid-shaped key',async t=>{
+ const upstream=t.mock.method(global,'fetch',async()=>{throw Error('unexpected request')});
+ for(const method of ['PATCH','DELETE','PUT'])assert.equal((await call({action:'tasks'},token,method)).code,405);
+ for(const action of ['edit','save','create','delete','update'])assert.equal((await call({action})).code,400);
+ assert.equal(upstream.mock.callCount(),0);
+});
