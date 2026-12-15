@@ -16,7 +16,7 @@ async function handle(req,res,internal){
   const mode=process.env.PLANE_VIEW_MODE;
   if(!/^plane_api_[a-zA-Z0-9_-]{16,256}$/.test(key||'')||mode!=='public')return reply(req.method==='GET'?403:503);
   try{
-    if(req.method==='GET')return await require('../sync').serve(res,roster());
+    if(req.method==='GET')return await require('../sync').serve(res,roster(),req,(request,response)=>handle(request,response,true));
     if(!internal){
       if(req.body?.action!=='sync')return reply(400);
       return await require('../sync').run(req,res,(request,response)=>handle(request,response,true));

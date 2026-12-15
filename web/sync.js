@@ -126,6 +126,40 @@ function fingerprint(data){
 function needsWrite(before,at,data){
   return data.at-at>=4500000||before!==fingerprint(data);
 }
+const {getCache,waitUntil}=require('@vercel/functions');
+function refresh(data,handler){
+  return sync(data,async body=>{
+    let status;
+    return handler({method:'POST',headers:{},body},{setHeader(){},status(code){status=code;return this},json(value){return {status,body:value}}});
+  });
+}
+const active=new Set();
+async function publish(cache,key,data){
+  const packed=gzipSync(JSON.stringify(data)).toString('base64');
+  if(packed.length>1950000)throw Error('cache size');
+  await cache.set(key,packed,{ttl:86400});
+}
+async function live(cache,key,data,handler){
+  if(active.has(key))return;
+  active.add(key);
+  try{
+    const now=Date.now(),lock=key+'-lease';
+    if(await cache.get(lock)>now)return;
+    await cache.set(lock,now+270000,{ttl:270});
+    try{
+      const copy=structuredClone(data);
+      const before=fingerprint(copy);
+      const result=await refresh(copy,handler);
+      copy.revision=before===fingerprint(copy)?(data.revision||data.at):copy.at;
+      await publish(cache,key,copy);
+      console.log('Live Plane',result.done,result.total,result.reads,result.failures);
+    }finally{
+      await cache.set(lock,Math.max(now+60000,Date.now()+10000),{ttl:65});
+    }
+  }catch(err){console.error('Live refresh failed',err.name)}
+  finally{active.delete(key)}
+}
+function hotKey(){return 'live-'+pathFor().slice(7,-3)}
 async function run(req,res,handler){
   if(!await allowed(req))return res.status(403).json({error:'access'});
   let phase='read';
@@ -133,12 +167,10 @@ async function run(req,res,handler){
   const store=await read();
   const before=fingerprint(store.data),at=store.data.at||0;
   phase='refresh';
-  const result=await sync(store.data,async body=>{
-    let status;
-    return handler({method:'POST',headers:{},body},{setHeader(){},status(code){status=code;return this},json(value){return {status,body:value}}});
-  });
+  const result=await refresh(store.data,handler);
   phase='write';
   if(needsWrite(before,at,store.data))await write(store);
+  await publish(getCache(),hotKey(),store.data).catch(()=>{});
   return res.status(result.blocked?503:200).json(result);
   }catch(err){
     const kind=String(err?.constructor?.name||'Error').replace(/[^a-zA-Z]/g,'').slice(0,55);
@@ -147,17 +179,26 @@ async function run(req,res,handler){
     return res.status(phase==='write'?507:phase==='read'?503:502).json({phase,kind});
   }
 }
-async function serve(res,roster){
-  const {data}=await read();
+async function serve(res,roster,req,handler){
+  const cache=getCache(),key=hotKey();
+  const packed=await cache.get(key).catch(()=>null);
+  const data=packed?JSON.parse(gunzipSync(Buffer.from(packed,'base64'))):(await read()).data;
+  const status=new URL(req.url||'/', 'https://localhost').searchParams.get('live')==='1';
+  if(!data.blocked&&(!data.at||Date.now()-data.at>=10000))waitUntil(live(cache,key,data,handler));
   if(data.blocked)return res.status(403).json({error:"access"});
   if(!data.at||Date.now()-data.at>86400000)return res.status(503).json({error:'unavailable'});
+  const meta={at:data.at,done:data.done,total:data.total,complete:data.complete,revision:data.revision||data.at};
+  if(status){
+    res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=8');
+    return res.status(200).json(meta);
+  }
   const issues=Object.values(data.projects).flatMap(e=>e.full?e.tasks:[]);
   if(!issues.length&&data.done!==data.total)return res.status(503).json({error:'pending'});
   if(data.done<data.total)res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=30');
-  const buf=gzipSync(JSON.stringify({issues,roster,at:data.at,done:data.done,total:data.total,complete:data.complete}));
+  const buf=gzipSync(JSON.stringify({issues,roster,...meta}));
   res.setHeader('Content-Type','application/json; charset=utf-8');
   res.setHeader('Content-Encoding','gzip');
-  if(data.done===data.total)res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=300,stale-while-revalidate=60');
+  if(data.done===data.total)res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=20');
   return res.status(200).end(buf);
 }
-module.exports={sync,serve,run,signature,fingerprint,needsWrite};
+module.exports={live,sync,serve,run,signature,fingerprint,needsWrite};
