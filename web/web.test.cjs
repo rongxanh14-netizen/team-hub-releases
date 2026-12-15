@@ -91,3 +91,19 @@ test('first web view reads a single snapshot and does not query projects',async(
  await c.plane();
  assert.deepEqual(calls,['/api/snapshot','/api/snapshot']);
 });
+
+test('live tabs read only metadata until a revision changes',async()=>{
+ const window={},calls=[];let revision=1;
+ const fetch=async url=>{
+   calls.push(url);
+   const meta={at:Date.now(),revision,done:30,total:30};
+   return Response.json(url.endsWith('live=1')?meta:{...meta,roster:{},issues:[{id:revision}]});
+ };
+ require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal});
+ const c=window.planeDesktop;
+ await c.connect();assert.equal((await c.plane()).issues[0].id,1);
+ assert.equal((await c.plane()).unchanged,true);
+ revision++;
+ assert.equal((await c.plane()).issues[0].id,2);
+ assert.deepEqual(calls,['/api/snapshot','/api/snapshot?live=1','/api/snapshot?live=1','/api/snapshot?v=2']);
+});

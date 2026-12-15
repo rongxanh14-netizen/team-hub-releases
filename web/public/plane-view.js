@@ -45,9 +45,10 @@ const planeView = (() => {
   }
   async function refresh(force=false){
     if(!window.planeDesktop?.plane||state.project!=='MTG'||!state.connection||pending)return;
-    if(!force&&Date.now()-fetched<240000)return;
+    if(!force&&Date.now()-fetched<9000)return;
     const id=++version;
-    message='Đang tải bản mới nhất từ máy chủ…';
+    if(!fetched||force)message='Đang tải bản mới nhất từ máy chủ…';
+    let repaint=true;
     streaming=true;
     const info=document.getElementById('planeInfo');
     if(info)info.textContent=message;
@@ -55,6 +56,7 @@ const planeView = (() => {
     try{
       const result=await pending;
       if(id!==version)return;
+      if(result.unchanged){repaint=false;fetched=Date.now()}
       if(result.issues){
         rows=mapPeople(result.issues,state.teamConfig.teams);
         fetched=Date.now();
@@ -64,7 +66,8 @@ const planeView = (() => {
     finally{
       if(id===version){
         pending=null;streaming=false;
-        if(['dashboard','calendar'].includes(state.page)){
+        if(!repaint){if(info)info.textContent=message}
+        else if(['dashboard','calendar'].includes(state.page)){
           autoSyncNeedsRender=true;
           paintAutoSync();
         }

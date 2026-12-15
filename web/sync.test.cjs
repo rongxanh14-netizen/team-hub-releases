@@ -54,3 +54,18 @@ test('new checks detect changes within five minutes and skip redundant writes',a
  assert.equal(data.projects.p.tasks[0].id,'b');
  assert.equal(needsWrite(before,at,data),true);
 });
+
+test('two open tabs share one refresh without modifying the served snapshot',async()=>{
+ const cache=new Map(),data={projects:{}};
+ const {live}=require('./sync');let count=0;
+ const handler=async(req,res)=>{
+   count++;
+   const r=fixture(()=>ok([task('a')],['a:1']))(req.body);
+   return res.status(200).json(r.body);
+ };
+ await Promise.all([live(cache,'test',data,handler),live(cache,'test',data,handler)]);
+ await live(cache,'test',data,handler);
+ assert.equal(count,3);assert.deepEqual(data,{projects:{}});
+ const stored=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(cache.get('test'),'base64')));
+ assert.equal(stored.done,1);assert.equal(stored.revision,stored.at);
+});

@@ -180,7 +180,7 @@ $('#member').onchange=e=>{state.member=[...e.target.selectedOptions].map(o=>o.va
 $('#detail').addEventListener('close',paintAutoSync);
 document.addEventListener('visibilitychange',()=>{paintAutoSync();if(!document.hidden&&state.connection)void planeView.refresh()});
 setInterval(paintAutoSync,2000);
-setInterval(()=>{if(!document.hidden&&!inlineBusy&&state.connection&&!$('#detail').open)void planeView.refresh();},300000);
+setInterval(()=>{if(!document.hidden&&!inlineBusy&&state.connection&&!$('#detail').open)void planeView.refresh();},15000);
 let failure='';
 async function boot(){
   $('#notice').textContent='Đang tải dữ liệu từ máy chủ…';
