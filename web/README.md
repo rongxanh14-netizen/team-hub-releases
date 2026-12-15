@@ -1,7 +1,13 @@
-# Plane Hub Beta · Team Hub Web 1.6.8
+# Plane Hub Web 1.6.9
 
-Production https://team-hub-dashboard-phi.vercel.app/ follows web on main. The desktop release pipeline remains independent.
+Production https://team-hub-dashboard-phi.vercel.app/ follows web on main. Anyone with the link can view MTG task information. Only Vercel Production holds PLANE_VIEW_KEY, PLANE_VIEW_MODE=public, TEAM_HUB_CONFIG and BLOB_READ_WRITE_TOKEN.
 
-Public read-only dashboard for the MTG workspace. Anyone with access to the site can read task and team information. Only the production function uses PLANE_VIEW_KEY, stored as a Vercel secret. PLANE_VIEW_MODE must be public or requests fail closed. TEAM_HUB_CONFIG supplies the roster. Changing deployment variables requires a new deployment. The browser uses a separate encrypted cache of public tasks and sends no Plane credentials. Individual desktop keys are unaffected.
+## Synchronization
 
-Run npm ci and npm test with Node 22.
+The Plane sync workflow on main runs at minutes 13 and 43 UTC and can be run manually with GitHub Actions. A short-lived GitHub OIDC token authorizes the refresh. No Plane credentials or tasks are sent to the runner. The worker fetches project membership, checks task IDs and timestamps, and reloads changed projects. It also refreshes complete projects after 24 hours. A private compressed Blob stores completed projects and pagination checkpoints. Interrupted updates retain the last complete version of each project. The workflow retries incomplete passes and reports aggregate counts.
+
+The browser loads /api/snapshot once at startup and checks it every five minutes while visible. The Vercel CDN can cache the public response for five minutes. An encrypted browser copy is available during transient outages. Snapshots expire after one day. A new key uses a new snapshot namespace. After rotating the key, redeploy and run the sync workflow.
+
+## Verification
+
+Run npm ci and npm test with Node 22. For production checks, confirm that done equals total and at is recent. GitHub can delay scheduled runs or disable them in inactive public repositories. Monitor the Sync Plane dashboard workflow and Vercel Blob usage.

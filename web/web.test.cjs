@@ -1,12 +1,23 @@
 const test=require('node:test'),assert=require('node:assert/strict'),api=require('./api');
 const token='plane_api_'+'x'.repeat(32),id='12345678-1234-1234-1234-123456789012';
 process.env.PLANE_VIEW_MODE='public';process.env.PLANE_VIEW_KEY=token;
-async function call(body,auth=token,method='POST'){
+async function call(body,auth=token,method='POST',handler=api){
  const result={setHeader(k,v){this[k]=v},status(code){this.code=code;return this},json(data){this.data=data}};
- await api({method,headers:{authorization:'Bearer '+auth},body},result);
+ await handler({method,headers:{authorization:'Bearer '+auth},body},result);
  assert.match(result['Cache-Control'],/no-store/);
  return result;
 }
+async function worker(t){
+ let handle;
+ t.mock.method(require('./sync'),'run',async(req,res,handler)=>{handle=handler});
+ await call({action:'sync'});
+ return (body,auth)=>call(body,auth,'POST',handle);
+}
+test('public clients cannot fan out to Plane',async t=>{
+ const upstream=t.mock.method(global,'fetch',async()=>{throw Error('unexpected request')});
+ for(const action of ['projects','members','tasks','stamps'])assert.equal((await call({action})).code,400);
+ assert.equal(upstream.mock.callCount(),0);
+});
 test('only read operations',async()=>{
  assert.equal((await call({},token,'PATCH')).code,405);
  assert.equal((await call({},'')).code,400);
@@ -14,6 +25,7 @@ test('only read operations',async()=>{
  assert.equal((await call({action:'tasks',project:{id:'../'}})).code,400);
 });
 test('only use configured key and limit returned fields',async t=>{
+ const call=await worker(t);
  const seen=[];
  t.mock.method(global,'fetch',async (url,opts)=>{
   assert.equal(url.origin,'https://pm.growx.vn');
@@ -27,33 +39,10 @@ test('only use configured key and limit returned fields',async t=>{
  assert.equal(b.data.results[0].summary,'Demo');assert.ok(!JSON.stringify([a,b]).includes(token));
 });
 test('suppress upstream errors',async t=>{
+ const call=await worker(t);
  t.mock.method(global,'fetch',async()=>{throw Error(token)});
  const r=await call({action:'projects'});assert.equal(r.code,502);assert.deepEqual(r.data,{});
 });
-test('show other teams before a large project finishes and keep all pages',async()=>{
- const calls=[],updates=[],window={};
- let resolve;
- const gate=new Promise(r=>resolve=r);
- const fetch=async(_,o)=>{
-   const {project,cursor,preview}=JSON.parse(o.body);
-   if(!project)return Response.json({results:Array.from({length:30},(_,i)=>({id:String(i)}))});
-   calls.push(project.id);
-   if(project.id==='0'&&!preview)await gate;
-   return Response.json({results:[{id:project.id+(cursor||'')}],cursor:project.id==='0'&&!cursor?'more':null});
- };
- require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,location:{hash:""},fetch,AbortSignal,setTimeout,clearTimeout});
- const client=window.planeDesktop;
- await client.connect(token);
- client.onPlaneProgress(u=>updates.push(u));
- const result=client.plane();
- await new Promise(r=>setImmediate(r));
- assert.equal(new Set(calls.slice(0,30)).size,30);
- assert.equal(calls[30],'0');
- assert.ok(updates.some(u=>u.issues[0].id==='29'));
- resolve();
- assert.equal((await result).issues.length,31);
-});
-
 test('web cannot mutate Plane even if a key is supplied',async t=>{
  const upstream=t.mock.method(global,'fetch',async()=>{throw Error('unexpected request')});
  for(const method of ['PATCH','DELETE','PUT'])assert.equal((await call({action:'tasks'},token,method)).code,405);
@@ -61,27 +50,8 @@ test('web cannot mutate Plane even if a key is supplied',async t=>{
  assert.equal(upstream.mock.callCount(),0);
 });
 
-test('cached tasks render before remote checks, skip unchanged tasks, remove revoked and deleted items',async()=>{
- let pages=0,checks=0;
- const window={},events=[];
- const fetch=async(_,options)=>{
-   const {action}=JSON.parse(options.body);
-   if(action==='projects')return Response.json({results:[{id:'p',identifier:'MTG',name:'Demo'}]});
-   if(action==='members')return Response.json({results:[{id:'m',name:'Demo'}]});
-   if(action==='stamps')return Response.json({results:[],stamps:++checks===1?['t:1']:[]});
-   pages++;return Response.json({results:[],stamps:[]});
- };
- const saved={issues:[{id:'t',planeProject:'p'},{id:'hidden',planeProject:'not-allowed'}],updated:{p:Date.now()},stamps:{p:'t:1'}};
- const rememberedPlane={cache:async()=>({read:async()=>saved,write:async()=>{}})};
- require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,location:{hash:""},fetch,AbortSignal,setTimeout,clearTimeout,rememberedPlane});
- const c=window.planeDesktop;
- await c.connect(token);c.onPlaneProgress(e=>events.push(e));
- assert.equal((await c.plane()).issues.length,1);
- assert.equal(events[0].snapshot,true);assert.equal(events[0].issues.length,1);assert.equal(pages,0);
- assert.equal((await c.plane()).issues.length,0);assert.equal(pages,1);
-});
-
 test('preview loads fewer recent tasks and preserves the normal history size',async t=>{
+ const call=await worker(t);
  const calls=[];
  t.mock.method(global,'fetch',async url=>{calls.push(url);return Response.json({results:[]})});
  for(const preview of [true,false])await call({action:'tasks',project:{id,name:'Test',identifier:'DEMO'},compact:true,preview});
@@ -90,6 +60,7 @@ test('preview loads fewer recent tasks and preserves the normal history size',as
 });
 
 test('server grants no reads without an explicit audience and never returns its key',async t=>{
+ const call=await worker(t);
  const get=t.mock.method(global,'fetch',async()=>Response.json({results:[]}));
  try{
   delete process.env.PLANE_VIEW_MODE;
@@ -103,4 +74,20 @@ test('server grants no reads without an explicit audience and never returns its 
   assert.equal(get.mock.calls[0].arguments[1].headers['X-API-Key'],token);
   assert.ok(!JSON.stringify(res.data).includes(token));
  }finally{process.env.PLANE_VIEW_MODE='public'}
+});
+
+test('first web view reads a single snapshot and does not query projects',async()=>{
+ const window={},calls=[];
+ const fetch=async url=>{
+   calls.push(url);
+   return Response.json({roster:{Design:['Demo']},issues:[{id:'item'}],done:30,total:30,at:Date.now()});
+ };
+ require('node:vm').runInNewContext(require('node:fs').readFileSync('public/web.js','utf8'),{window,fetch,AbortSignal,setTimeout,clearTimeout});
+ const c=window.planeDesktop;
+ await c.connect();
+ assert.equal((await c.profile()).roster.Design[0],'Demo');
+ assert.equal((await c.plane()).issues.length,1);
+ assert.deepEqual(calls,['/api/snapshot']);
+ await c.plane();
+ assert.deepEqual(calls,['/api/snapshot','/api/snapshot']);
 });

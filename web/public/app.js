@@ -117,7 +117,7 @@ function paintAutoSync(){
   for(const [el,y,x] of scrolls){const item=el.isConnected?el:$('.calendar-wrap');if(item){item.scrollTop=y;item.scrollLeft=x;}}
 }
 function settings(){
-  $('#content').innerHTML='<div class="settings-grid"><section class="panel"><h2>Giao diện</h2><label class="field">Chủ đề<select id="theme"><option value="christmas">Giáng sinh</option><option value="dark">Tối</option><option value="light">Sáng</option></select></label><label class="field">Tỷ lệ hiển thị<select id="scale">'+[75,90,100,110,125].map(n=>'<option value="'+n+'">'+n+'%</option>').join('')+'</select></label></section><section class="panel"><h2>Kết nối Plane</h2><p class="hint">pm.growx.vn · MTG · Chỉ xem. Tự kết nối khi mở web. Chọn task để xem chi tiết.</p><p id="connectionInfo" role="status"></p><button id="retryPlane">Kết nối lại</button></section></div>';
+  $('#content').innerHTML='<div class="settings-grid"><section class="panel"><h2>Giao diện</h2><label class="field">Chủ đề<select id="theme"><option value="christmas">Giáng sinh</option><option value="dark">Tối</option><option value="light">Sáng</option></select></label><label class="field">Tỷ lệ hiển thị<select id="scale">'+[75,90,100,110,125].map(n=>'<option value="'+n+'">'+n+'%</option>').join('')+'</select></label></section><section class="panel"><h2>Kết nối Plane</h2><p class="hint">pm.growx.vn · MTG · Chỉ xem. Máy chủ đồng bộ mỗi 30 phút. Trang tự kiểm tra bản mới sau mỗi 5 phút khi đang mở.</p><p id="connectionInfo" role="status"></p><button id="retryPlane">Kết nối lại</button></section></div>';
   $('#connectionInfo').textContent=state.connection?'Đã kết nối Plane':failure;
   $('#retryPlane').onclick=()=>location.reload();
   $('#theme').value=prefs.theme;
@@ -175,21 +175,23 @@ async function init(){
 }
 $('#settingsNav').onclick=()=>go('settings');
 $('#holiday').onclick=()=>{prefs.theme=prefs.theme==='christmas'?'dark':'christmas';appearance();if($('#theme'))$('#theme').value=prefs.theme;};
+$('#refresh').title='Tải bản mới nhất từ máy chủ';
 $('#refresh').onclick=()=>planeView.refresh(true);
 $('#search').oninput=e=>{state.search=e.target.value;render()};
 $('#member').onchange=e=>{state.member=[...e.target.selectedOptions].map(o=>o.value).filter(Boolean);render()};
 $('#detail').addEventListener('close',paintAutoSync);
-document.addEventListener('visibilitychange',paintAutoSync);
+document.addEventListener('visibilitychange',()=>{paintAutoSync();if(!document.hidden&&state.connection)void planeView.refresh()});
 setInterval(paintAutoSync,2000);
-setInterval(()=>{if(!inlineBusy&&state.connection&&!$('#detail').open)void planeView.refresh();},300000);
+setInterval(()=>{if(!document.hidden&&!inlineBusy&&state.connection&&!$('#detail').open)void planeView.refresh();},300000);
 let failure='';
 async function boot(){
-  $('#notice').textContent='Đang kết nối Plane…';
+  $('#notice').textContent='Đang tải dữ liệu từ máy chủ…';
   try{
     await window.planeDesktop.connect();
     if(!location.hash||location.hash==='#settings')location.hash='team/plane/dashboard';
   }catch(e){
-    failure=e.message==='429'?'Plane đang giới hạn yêu cầu. Thử lại sau một phút.':'Chưa thể kết nối Plane. Thử lại sau.';
+    if(e.message!=='403')setTimeout(()=>{if(!state.connection)void boot()},30000);
+    failure=e.message==='403'?'Quyền xem đã tắt.':e.message==='429'?'Plane đang giới hạn yêu cầu. Thử lại sau một phút.':'Chưa có bản dữ liệu từ máy chủ. Trang sẽ tự thử lại.';
   }
   await init();
 }

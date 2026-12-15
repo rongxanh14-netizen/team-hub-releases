@@ -47,7 +47,7 @@ const planeView = (() => {
     if(!window.planeDesktop?.plane||state.project!=='MTG'||!state.connection||pending)return;
     if(!force&&Date.now()-fetched<240000)return;
     const id=++version;
-    message='Đang đồng bộ Plane…';
+    message='Đang tải bản mới nhất từ máy chủ…';
     streaming=true;
     const info=document.getElementById('planeInfo');
     if(info)info.textContent=message;
@@ -63,7 +63,7 @@ const planeView = (() => {
     }catch{message='Chưa cập nhật được Plane. Bấm đồng bộ để thử lại.';}
     finally{
       if(id===version){
-        pending=null;streaming=false;clearTimeout(timer);timer=null;
+        pending=null;streaming=false;
         if(['dashboard','calendar'].includes(state.page)){
           autoSyncNeedsRender=true;
           paintAutoSync();
@@ -71,26 +71,7 @@ const planeView = (() => {
       }
     }
   }
-  let streaming=false,timer;
-  window.planeDesktop.onPlaneProgress(data=>{
-    if(!pending)return;
-    const firstBatch=!rows.length;
-    if(data.snapshot)rows=[];
-    if(data.issues.length||data.removed?.length){
-      const incoming=mapPeople(data.issues,state.teamConfig.teams);
-      const ids=new Set([...incoming.map(t=>t.id),...(data.removed||[])]);
-      rows=rows.filter(t=>!ids.has(t.id)).concat(incoming);
-    }
-    message=data.message;
-    document.getElementById('planeInfo').textContent=message;
-    if(state.page!=='settings'&&document.getElementById('notice')&&!document.querySelector('#notice a'))document.getElementById('notice').textContent=message+' · Đang cập nhật dữ liệu.';
-    if(!timer&&(data.snapshot||data.issues.length||data.removed?.length))timer=setTimeout(()=>{
-      timer=null;
-      if(!pending||state.page==='settings')return;
-      autoSyncNeedsRender=true;
-      paintAutoSync();
-    },data.snapshot||firstBatch?0:250);
-  });
+  let streaming=false;
   function loading(){return streaming}
   function reset(){version++;rows=[];fetched=0;pending=null;message='';}
   const palette=['#00c7e6','#ff7452','#ffc400','#9583ed','#36b37e','#ef77bf','#438ef5','#ff991f'];

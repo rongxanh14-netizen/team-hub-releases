@@ -7,7 +7,8 @@ function roster(){
     return Object.fromEntries(['Design','Video','Planner'].map(k=>[k,(teams[k]||[]).map(pair=>pair[1]).filter(n=>typeof n==='string')]));
   }catch{return {}}
 }
-module.exports=async(req,res)=>{
+module.exports=(req,res)=>handle(req,res,false);
+async function handle(req,res,internal){
   res.setHeader('Cache-Control','private, no-store');
   const reply=(code,data={})=>res.status(code).json(data);
   if((req.method!=='POST'&&req.method!=='GET')||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return reply(405);
@@ -16,7 +17,10 @@ module.exports=async(req,res)=>{
   if(!/^plane_api_[a-zA-Z0-9_-]{16,256}$/.test(key||'')||mode!=='public')return reply(req.method==='GET'?403:503);
   try{
     if(req.method==='GET')return await require('../sync').serve(res,roster());
-    if(req.body?.action==='sync')return await require('../sync').run(req,res,module.exports);
+    if(!internal){
+      if(req.body?.action!=='sync')return reply(400);
+      return await require('../sync').run(req,res,(request,response)=>handle(request,response,true));
+    }
     const {action,project,cursor,compact,preview}=req.body||{};
     const light=action==='stamps',members=action==='members',tasks=action==='tasks'||light;
     if(!members&&!tasks&&action!=='projects')return reply(400);
