@@ -110,19 +110,8 @@ function epicControls(){
   if(!projects.has(state.epic))state.epic='';
   select.value=state.epic;
 }
-const PlannerEpicChart={
-  html(){
-    const counts=new Map();
-    for(const task of dashboardPeriodTasks(filtered(),...range())){
-      const name=task.project.name;
-      counts.set(name,(counts.get(name)||0)+1);
-    }
-    const max=Math.max(1,...counts.values());
-    return '<section class="panel"><h2>Công việc theo dự án</h2><div class="project-chart">'+[...counts].sort((a,b)=>b[1]-a[1]).map(([name,n])=>'<div><span>'+esc(name)+'</span><b>'+n+'</b><i style="width:'+(100*n/max)+'%"></i></div>').join('')+'</div></section>';
-  }
-};
 function paintAutoSync(){
-  if(!autoSyncNeedsRender||document.hidden||inlineEditor||inlineBusy||$('#detail').open||state.page==='settings'||document.activeElement?.matches('input,textarea,select'))return;
+  if(!autoSyncNeedsRender||document.querySelector(".epic-details .dash-inline-tasks")||document.hidden||inlineEditor||inlineBusy||$('#detail').open||state.page==='settings'||document.activeElement?.matches('input,textarea,select'))return;
   const scrolls=[$('main'),$('.page'),$('.calendar-wrap')].filter(Boolean).map(el=>[el,el.scrollTop,el.scrollLeft]);
   autoSyncNeedsRender=false;render();
   for(const [el,y,x] of scrolls){const item=el.isConnected?el:$('.calendar-wrap');if(item){item.scrollTop=y;item.scrollLeft=x;}}

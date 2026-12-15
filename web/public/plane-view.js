@@ -164,5 +164,5 @@ const planeView = (() => {
     const teams=assignmentTeams(view);
     return !teams.length||teams.includes(team);
   }
-  return {loading,allowedMember,prepare,refresh,reset,card,mapPeople,scoped};
+  return {chartRows:()=>rows,loading,allowedMember,prepare,refresh,reset,card,mapPeople,scoped};
 })();
