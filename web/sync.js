@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {gzipSync,gunzipSync}=require('node:zlib');
-const {put,get,head}=require('@vercel/blob');
+const {put,get}=require('@vercel/blob');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const signature=marks=>hash(marks.sort().join('|'));
 const pathFor=()=> 'hub/v1-'+hash(process.env.PLANE_VIEW_KEY.trim()).slice(0,24)+'.gz';
@@ -9,16 +9,12 @@ async function read(){
   const blob=await get(pathFor(),{access:'private',useCache:false});
   if(!blob)return {data:{projects:{}}};
   const bytes=await new Response(blob.stream).arrayBuffer();
-  return {etag:blob.blob.etag,data:JSON.parse(gunzipSync(Buffer.from(bytes)))};
+  return {data:JSON.parse(gunzipSync(Buffer.from(bytes)))};
 }
-async function write({etag,data}){
-  // Workflow runs are serialized. Reject stale checkpoints before overwriting.
-  if(etag){
-    const current=await head(pathFor());
-    if(current.etag?.replaceAll('"','')!==etag.replaceAll('"',''))throw Error('stale checkpoint');
-  }
+async function write({data}){
+  // Only the serialized plane-dashboard-sync workflow can write.
   await put(pathFor(),gzipSync(JSON.stringify(data)),{access:'private',contentType:'application/octet-stream',
-    addRandomSuffix:false,cacheControlMaxAge:60,allowOverwrite:!!etag});
+    addRandomSuffix:false,cacheControlMaxAge:60,allowOverwrite:true});
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function sync(data,request,{budget=210000,maxReads=135}={}){
@@ -132,7 +128,8 @@ async function run(req,res,handler){
   return res.status(result.blocked?503:200).json(result);
   }catch(err){
     const kind=String(err?.constructor?.name||'Error').replace(/[^a-zA-Z]/g,'').slice(0,55);
-    console.error('Snapshot sync',phase,kind);
+    const category=/size|large/i.test(err.message)?'size':/overwrite|exist/i.test(err.message)?'overwrite':/token|access|permission/i.test(err.message)?'permission':/fetch|network/i.test(err.message)?'network':'unknown';
+    console.error('Snapshot sync',phase,kind,category);
     return res.status(phase==='write'?507:phase==='read'?503:502).json({phase,kind});
   }
 }
