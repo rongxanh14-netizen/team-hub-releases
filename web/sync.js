@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {gzipSync,gunzipSync}=require('node:zlib');
-const {put,get}=require('@vercel/blob');
+const {put,get,head}=require('@vercel/blob');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const signature=marks=>hash(marks.sort().join('|'));
 const pathFor=()=> 'hub/v1-'+hash(process.env.PLANE_VIEW_KEY.trim()).slice(0,24)+'.gz';
@@ -12,8 +12,13 @@ async function read(){
   return {etag:blob.blob.etag,data:JSON.parse(gunzipSync(Buffer.from(bytes)))};
 }
 async function write({etag,data}){
+  // Workflow runs are serialized. Reject stale checkpoints before overwriting.
+  if(etag){
+    const current=await head(pathFor());
+    if(current.etag?.replaceAll('"','')!==etag.replaceAll('"',''))throw Error('stale checkpoint');
+  }
   await put(pathFor(),gzipSync(JSON.stringify(data)),{access:'private',contentType:'application/octet-stream',
-    addRandomSuffix:false,cacheControlMaxAge:60,...(etag?{allowOverwrite:true,ifMatch:etag}:{})});
+    addRandomSuffix:false,cacheControlMaxAge:60,allowOverwrite:!!etag});
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function sync(data,request,{budget=210000,maxReads=135}={}){
@@ -114,23 +119,34 @@ async function allowed(req){
 }
 async function run(req,res,handler){
   if(!await allowed(req))return res.status(403).json({error:'access'});
+  let phase='read';
+  try{
   const store=await read();
+  phase='refresh';
   const result=await sync(store.data,async body=>{
     let status;
     return handler({method:'POST',headers:{},body},{setHeader(){},status(code){status=code;return this},json(value){return {status,body:value}}});
   });
+  phase='write';
   await write(store);
   return res.status(result.blocked?503:200).json(result);
+  }catch(err){
+    const kind=String(err?.constructor?.name||'Error').replace(/[^a-zA-Z]/g,'').slice(0,55);
+    console.error('Snapshot sync',phase,kind);
+    return res.status(phase==='write'?507:phase==='read'?503:502).json({phase,kind});
+  }
 }
 async function serve(res,roster){
   const {data}=await read();
-  if(data.blocked||!data.at||Date.now()-data.at>86400000)return res.status(503).json({error:'unavailable'});
+  if(data.blocked)return res.status(403).json({error:"access"});
+  if(!data.at||Date.now()-data.at>86400000)return res.status(503).json({error:'unavailable'});
   const issues=Object.values(data.projects).flatMap(e=>e.full?e.tasks:[]);
   if(!issues.length&&data.done!==data.total)return res.status(503).json({error:'pending'});
+  if(data.done<data.total)res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=30');
   const buf=gzipSync(JSON.stringify({issues,roster,at:data.at,done:data.done,total:data.total,complete:data.complete}));
   res.setHeader('Content-Type','application/json; charset=utf-8');
   res.setHeader('Content-Encoding','gzip');
-  res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=120,stale-while-revalidate=60');
+  if(data.done===data.total)res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=300,stale-while-revalidate=60');
   return res.status(200).end(buf);
 }
 module.exports={sync,serve,run,signature};

@@ -13,7 +13,7 @@ module.exports=async(req,res)=>{
   if((req.method!=='POST'&&req.method!=='GET')||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return reply(405);
   const key=process.env.PLANE_VIEW_KEY?.trim();
   const mode=process.env.PLANE_VIEW_MODE;
-  if(!/^plane_api_[a-zA-Z0-9_-]{16,256}$/.test(key||'')||mode!=='public')return reply(503);
+  if(!/^plane_api_[a-zA-Z0-9_-]{16,256}$/.test(key||'')||mode!=='public')return reply(req.method==='GET'?403:503);
   try{
     if(req.method==='GET')return await require('../sync').serve(res,roster());
     if(req.body?.action==='sync')return await require('../sync').run(req,res,module.exports);
