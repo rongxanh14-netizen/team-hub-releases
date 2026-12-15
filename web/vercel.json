@@ -9,8 +9,10 @@
       "use": "@vercel/node",
       "config": {
         "includeFiles": [
-          "plane.js"
-        ]
+          "plane.js",
+          "sync.js"
+        ],
+        "maxDuration": 300
       }
     },
     {
@@ -30,7 +32,7 @@
       "continue": true
     },
     {
-      "src": "/api/(.*)",
+      "src": "/api/(plane|snapshot)",
       "dest": "/api/index.js",
       "headers": {
         "Cache-Control": "private, no-store"

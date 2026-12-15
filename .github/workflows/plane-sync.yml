@@ -1,0 +1,42 @@
+name: Sync Plane dashboard
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/plane-sync.yml']
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: plane-dashboard-sync
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - name: Ask Vercel to refresh the private snapshot
+        run: |
+          node --input-type=module <<'NODE'
+          const origin='https://team-hub-dashboard-phi.vercel.app';
+          const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          if(process.env.GITHUB_EVENT_NAME==='push')await wait(26000);
+          for(let i=0;i<5;i++){
+            const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            url.searchParams.set('audience',origin);
+            const auth=await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+            if(!auth.ok)throw Error('OIDC authentication unavailable');
+            const {value}=await auth.json();
+            const r=await fetch(origin+'/api/plane',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+value,'Content-Type':'application/json'},body:JSON.stringify({action:'sync'}),signal:AbortSignal.timeout(280000)});
+            console.log('Refresh HTTP',r.status);
+            if(r.ok){
+              const {done,total,reads,failures,tasks}=await r.json();
+              console.log({done,total,reads,failures,tasks});
+              if(Number.isInteger(done)&&done===total)process.exit(0);
+            }
+            await wait(r.ok?62000:20000);
+          }
+          throw Error('Snapshot not complete');
+          NODE
