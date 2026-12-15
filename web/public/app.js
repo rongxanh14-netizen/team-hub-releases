@@ -117,31 +117,9 @@ function paintAutoSync(){
   for(const [el,y,x] of scrolls){const item=el.isConnected?el:$('.calendar-wrap');if(item){item.scrollTop=y;item.scrollLeft=x;}}
 }
 function settings(){
-  $('#content').innerHTML='<div class="settings-grid"><section class="panel"><h2>Giao diện</h2><label class="field">Chủ đề<select id="theme"><option value="christmas">Giáng sinh</option><option value="dark">Tối</option><option value="light">Sáng</option></select></label><label class="field">Tỷ lệ hiển thị<select id="scale">'+[75,90,100,110,125].map(n=>'<option value="'+n+'">'+n+'%</option>').join('')+'</select></label></section><section class="panel"><h2>Kết nối Plane</h2><p class="hint">pm.growx.vn · MTG · Chỉ xem. Khóa cá nhân đi qua máy chủ Vercel để đọc Plane. Khi tự kết nối, khóa và task được lưu mã hóa trong trình duyệt. Chỉ dùng trên thiết bị cá nhân. Người dùng chung hồ sơ trình duyệt có thể xem dữ liệu.</p><div id="login"></div><p role="status" id="connectionInfo"></p></section></div>';
-  $('#login').innerHTML=state.connection?'<button id="disconnect">Ngắt kết nối và quên khóa</button>':'<form id="connect" autocomplete="off"><label class="field">Khóa API Plane<input type="password" id="key" required autocomplete="off" placeholder="plane_api_…"></label><label class="remember"><input type="checkbox" id="remember"> Tự kết nối khi mở web trên trình duyệt này</label><button type="submit">Kết nối Plane</button></form>';
-  if(state.connection)$('#disconnect').onclick=async()=>{
-    try{await rememberedPlane.clear();location.reload()}
-    catch{$('#connectionInfo').textContent='Không thể xóa khóa. Hãy xóa dữ liệu trang trong trình duyệt.'}
-  };
-  else $('#connect').onsubmit=async e=>{
-    e.preventDefault();
-    const input=$('#key'),button=$('#connect button'),note=$('#connectionInfo');
-    button.disabled=true;note.textContent='Đang kiểm tra…';
-    try{
-      const key=input.value.trim();input.value='';
-      const remember=$('#remember').checked;
-      await window.planeDesktop.connect(key);
-      try{
-        if(remember)await rememberedPlane.save(key);
-        else if(savedBefore)await rememberedPlane.clear();
-      }catch{toast('Trình duyệt không thể cập nhật khóa đã lưu.')}
-
-      location.hash='team/plane/dashboard';
-      await init();
-    }catch(err){
-      note.textContent=err.message==='429'?'Vui lòng thử lại sau một phút.':['401','403'].includes(err.message)?'Kiểm tra khóa và quyền truy cập MTG.':'Không kết nối được Plane. Thử lại sau.';
-    }finally{button.disabled=false}
-  };
+  $('#content').innerHTML='<div class="settings-grid"><section class="panel"><h2>Giao diện</h2><label class="field">Chủ đề<select id="theme"><option value="christmas">Giáng sinh</option><option value="dark">Tối</option><option value="light">Sáng</option></select></label><label class="field">Tỷ lệ hiển thị<select id="scale">'+[75,90,100,110,125].map(n=>'<option value="'+n+'">'+n+'%</option>').join('')+'</select></label></section><section class="panel"><h2>Kết nối Plane</h2><p class="hint">pm.growx.vn · MTG · Chỉ xem. Tự kết nối khi mở web. Chọn task để xem chi tiết.</p><p id="connectionInfo" role="status"></p><button id="retryPlane">Kết nối lại</button></section></div>';
+  $('#connectionInfo').textContent=state.connection?'Đã kết nối Plane':failure;
+  $('#retryPlane').onclick=()=>location.reload();
   $('#theme').value=prefs.theme;
   $('#scale').value=prefs.scale;
   $('#theme').onchange=e=>{prefs.theme=e.target.value;appearance()};
@@ -204,29 +182,15 @@ $('#detail').addEventListener('close',paintAutoSync);
 document.addEventListener('visibilitychange',paintAutoSync);
 setInterval(paintAutoSync,2000);
 setInterval(()=>{if(!inlineBusy&&state.connection&&!$('#detail').open)void planeView.refresh();},300000);
-let savedBefore=false;
+let failure='';
 async function boot(){
-  let failure='';
+  $('#notice').textContent='Đang kết nối Plane…';
   try{
-    const key=await rememberedPlane.load();
-    if(key){
-      savedBefore=true;
-      $('#notice').textContent='Đang tự kết nối Plane…';
-      await window.planeDesktop.restore(key);
-      if(!location.hash||location.hash==='#settings')location.hash='team/plane/dashboard';
-    }
-  }catch{
-    if(savedBefore)failure='Không tự kết nối được. Kiểm tra mạng hoặc nhập lại khóa.';
+    await window.planeDesktop.connect();
+    if(!location.hash||location.hash==='#settings')location.hash='team/plane/dashboard';
+  }catch(e){
+    failure=e.message==='429'?'Plane đang giới hạn yêu cầu. Thử lại sau một phút.':'Chưa thể kết nối Plane. Thử lại sau.';
   }
   await init();
-  if(failure&&$('#connectionInfo')){
-    $('#connectionInfo').textContent=failure;
-    const forget=document.createElement('button');
-    forget.textContent='Quên khóa đã lưu';
-    forget.onclick=async()=>{await rememberedPlane.clear();location.reload()};
-    $('#login').append(forget);
-  }
 }
-boot().catch(e=>{$('#notice').textContent='Không thể khởi động Plane Hub. '+e.message;});
-
-
+boot().catch(()=>{$('#notice').textContent='Không thể mở Plane Hub. Vui lòng tải lại trang.'});

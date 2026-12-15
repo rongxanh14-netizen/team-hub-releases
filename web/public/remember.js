@@ -2,7 +2,7 @@
 const rememberedPlane=(()=>{
   async function access(action,value,id="mtg"){
     const db=await new Promise((resolve,reject)=>{
-      const r=indexedDB.open('plane-hub-personal',1);
+      const r=indexedDB.open('plane-hub-public-cache',1);
       r.onupgradeneeded=()=>r.result.createObjectStore('credentials');
       r.onsuccess=()=>resolve(r.result);
       r.onerror=()=>reject(r.error);
@@ -52,5 +52,8 @@ const rememberedPlane=(()=>{
       clear:()=>access('delete',null,id)
     };
   }
-  return {cache,save,load,clear:()=>access('delete')};
+  async function prepare(){
+    if(await load()!=='dashboard-view')await save('dashboard-view');
+  }
+  return {prepare,cache};
 })();

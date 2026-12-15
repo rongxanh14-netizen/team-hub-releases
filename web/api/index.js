@@ -11,8 +11,9 @@ module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   const reply=(code,data={})=>res.status(code).json(data);
   if(req.method!=='POST'||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return reply(405);
-  const key=/^Bearer (plane_api_[a-zA-Z0-9_-]{16,256})$/.exec(req.headers.authorization||'')?.[1];
-  if(!key)return reply(401);
+  const key=process.env.PLANE_VIEW_KEY?.trim();
+  const mode=process.env.PLANE_VIEW_MODE;
+  if(!/^plane_api_[a-zA-Z0-9_-]{16,256}$/.test(key||'')||mode!=='public')return reply(503);
   try{
     const {action,project,cursor,compact,preview}=req.body||{};
     const light=action==='stamps',members=action==='members',tasks=action==='tasks'||light;
