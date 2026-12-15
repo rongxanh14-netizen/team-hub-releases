@@ -4,7 +4,7 @@ Production https://team-hub-dashboard-phi.vercel.app/ follows web on main. Anyon
 
 ## Synchronization
 
-The Plane sync workflow on main runs at minutes 13 and 43 UTC and can be run manually with GitHub Actions. A short-lived GitHub OIDC token authorizes the refresh. No Plane credentials or tasks are sent to the runner. The worker fetches project membership, checks task IDs and timestamps, and reloads changed projects. It also refreshes complete projects after 24 hours. A private compressed Blob stores completed projects and pagination checkpoints. Interrupted updates retain the last complete version of each project. The workflow retries incomplete passes and reports aggregate counts.
+The Plane sync workflow on main runs every five minutes starting at minute 03 UTC and can be run manually with GitHub Actions. A short-lived GitHub OIDC token authorizes the refresh. No Plane credentials or tasks are sent to the runner. The worker fetches project membership, checks task IDs and timestamps, and reloads changed projects. It also refreshes complete projects after 24 hours. A private compressed Blob stores completed projects and pagination checkpoints. Interrupted updates retain the last complete version of each project. Unchanged snapshots are written only after 75 minutes. The displayed server time is the saved snapshot time. The workflow retries incomplete passes and reports aggregate counts.
 
 The browser loads /api/snapshot once at startup and checks it every five minutes while visible. The Vercel CDN can cache the public response for five minutes. An encrypted browser copy is available during transient outages. Snapshots expire after one day. A new key uses a new snapshot namespace. After rotating the key, redeploy and run the sync workflow.
 

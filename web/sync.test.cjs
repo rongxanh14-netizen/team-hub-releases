@@ -40,3 +40,17 @@ test('unsigned requests cannot run sync',async()=>{
   await api({headers:{},method:'POST',body:{action:'sync'}},{setHeader(){},status(s){status=s;return this},json(){}});
   assert.equal(status,403);
 });
+test('new checks detect changes within five minutes and skip redundant writes',async()=>{
+ const {fingerprint,needsWrite}=require('./sync');
+ const data={projects:{}};
+ await sync(data,fixture(()=>ok([task('a')],['a:1'])));
+ const before=fingerprint(data),at=data.at;
+ let checks=0;
+ await sync(data,fixture(({action})=>{assert.equal(action,'stamps');checks++;return ok([],['a:1'])}));
+ assert.equal(checks,1);
+ assert.equal(needsWrite(before,at,data),false);
+ assert.equal(needsWrite(before,at-4500000,data),true);
+ await sync(data,fixture(({action})=>action==='stamps'?ok([],['b:2']):ok([task('b')],['b:2'])));
+ assert.equal(data.projects.p.tasks[0].id,'b');
+ assert.equal(needsWrite(before,at,data),true);
+});

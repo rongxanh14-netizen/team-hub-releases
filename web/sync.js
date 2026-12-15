@@ -57,10 +57,15 @@ async function sync(data,request,{budget=210000,maxReads=135}={}){
   data.blocked=false;
   const allowed=new Set(projects.map(p=>p.id));
   for(const id of Object.keys(data.projects))if(!allowed.has(id))delete data.projects[id];
+  // Only retries of an incomplete refresh can reuse checks from that refresh.
+  if(!data.started||data.started<start-1200000){
+    data.started=start;
+    for(const entry of Object.values(data.projects))delete entry.checked;
+  }
   const queue=[];
   for(const project of projects){
     const entry=data.projects[project.id]??={tasks:[]};
-    if(entry.checked>start-1200000&&!entry.pending)continue;
+    if(entry.checked>=data.started&&!entry.pending)continue;
     const light=!!entry.sig&&!entry.pending&&entry.full>start-86400000&&entry.name===project.name;
     queue.push({project,entry,light,cursor:entry.pending?.cursor||null,marks:[],seen:new Set()});
   }
@@ -99,8 +104,8 @@ async function sync(data,request,{budget=210000,maxReads=135}={}){
     t.owners=t.owners.map(person);t.creator=person(t.creator);
   }
   data.at=Date.now();data.total=projects.length;
-  data.done=Object.values(data.projects).filter(e=>e.checked>start-1200000&&!e.pending).length;
-  if(data.done===data.total)data.complete=data.at;
+  data.done=Object.values(data.projects).filter(e=>e.checked>=data.started&&!e.pending).length;
+  if(data.done===data.total){data.complete=data.at;delete data.started}
   return {done:data.done,total:data.total,reads,failures,tasks:Object.values(data.projects).reduce((sum,e)=>sum+e.tasks.length,0)};
 }
 async function allowed(req){
@@ -113,18 +118,27 @@ async function allowed(req){
     return p.repository===repo&&p.ref==='refs/heads/main'&&p.workflow_ref===repo+'/.github/workflows/plane-sync.yml@refs/heads/main'&&['push','schedule','workflow_dispatch'].includes(p.event_name);
   }catch{return false}
 }
+// Ignore check timestamps, but persist any content, membership or pagination changes.
+function fingerprint(data){
+  return hash(JSON.stringify([data.blocked,data.total,data.done,Object.entries(data.projects)
+    .map(([id,e])=>[id,e.full,e.sig,e.name,e.tasks,e.pending])]));
+}
+function needsWrite(before,at,data){
+  return data.at-at>=4500000||before!==fingerprint(data);
+}
 async function run(req,res,handler){
   if(!await allowed(req))return res.status(403).json({error:'access'});
   let phase='read';
   try{
   const store=await read();
+  const before=fingerprint(store.data),at=store.data.at||0;
   phase='refresh';
   const result=await sync(store.data,async body=>{
     let status;
     return handler({method:'POST',headers:{},body},{setHeader(){},status(code){status=code;return this},json(value){return {status,body:value}}});
   });
   phase='write';
-  await write(store);
+  if(needsWrite(before,at,store.data))await write(store);
   return res.status(result.blocked?503:200).json(result);
   }catch(err){
     const kind=String(err?.constructor?.name||'Error').replace(/[^a-zA-Z]/g,'').slice(0,55);
@@ -146,4 +160,4 @@ async function serve(res,roster){
   if(data.done===data.total)res.setHeader('Vercel-CDN-Cache-Control','public,s-maxage=300,stale-while-revalidate=60');
   return res.status(200).end(buf);
 }
-module.exports={sync,serve,run,signature};
+module.exports={sync,serve,run,signature,fingerprint,needsWrite};
