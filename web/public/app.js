@@ -2,8 +2,8 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const teamRoster={Design:[],Video:[],Planner:[]};
-const teams=['Design','Video','Planner','Plane'];teamRoster.Plane=[];
-const teamIcons={Plane:'<path d="M3 3h18L3 21zM3 12h9"/>',Design:'<path d="m16 3 5 5-12 12-6 1 1-6L16 3Zm-2 2 5 5M4 15l5 5"/>',Video:'<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-4v12l-6-4z"/>',Planner:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"/>'};
+const teams=Object.keys(teamRoster);
+const teamIcons={Design:'<path d="m16 3 5 5-12 12-6 1 1-6L16 3Zm-2 2 5 5M4 15l5 5"/>',Video:'<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-4v12l-6-4z"/>',Planner:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"/>'};
 const teamByAccount=new Map(Object.entries(teamRoster).flatMap(([team,people])=>people.map(([id])=>[id,team])));
 const pages={calendar:['▦','Calendar'],dashboard:['◷','Dashboard']};
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
@@ -16,13 +16,13 @@ function range(){let a=new Date(state.date),b;if(state.period==='week'){a.setDat
 function teamOf(t){return teamByAccount.get(t.assignee?.accountId)||'Chưa phân team'}
 const done=t=>t.status?.statusCategory?.key==='done';
 const overdue=t=>dashboardLate(t,today());
-function inTeamScope(t){if(state.team==='Plane')return true;return state.team==='Planner'&&state.page==='calendar'?(teamRoster.Planner||[]).some(([id])=>id===t.reporter?.accountId):(!state.team||teamOf(t)===state.team)}
+function inTeamScope(t){return state.team==='Planner'&&state.page==='calendar'?(teamRoster.Planner||[]).some(([id])=>id===t.reporter?.accountId):(!state.team||teamOf(t)===state.team)}
 function filtered(){return (state.visibleIssues||state.issues).filter(t=>inTeamScope(t)&&(!(state.team==='Planner'&&state.page==='calendar'&&state.reporter)||t.reporter?.accountId===state.reporter)&&(!state.member.length||state.member.includes(t.assignee?.accountId))&&(!state.project||t.project?.key===state.project)&&(!state.epic||t.epic?.key===state.epic)&&(!state.search||(t.key+' '+t.summary).toLowerCase().includes(state.search.toLowerCase()))&&(state.page!=='mine'||t.assignee?.accountId===state.connection?.accountId))}
 function members(){return [...new Map((state.visibleIssues||state.issues).filter(t=>t.assignee&&inTeamScope(t)&&(!state.project||t.project?.key===state.project)).flatMap(t=>(t.people||[t.assignee]).filter(p=>!t.people||planeView.allowedMember(state,teamByAccount.get(p.accountId))).map(p=>[p.accountId,p]))).values()].sort((a,b)=>a.displayName.localeCompare(b.displayName,'vi'))}
 function initials(s){return (s||'?').trim().split(/\s+/).slice(-2).map(x=>x[0]).join('')}
 const expandedTeams=new Set(['Design']);
 function nav(){
-  $('#teamNav').innerHTML=teams.map(t=>`<details class="team-group" data-group="${t}" ${expandedTeams.has(t)?'open':''}><summary title="Team ${t}" aria-label="Team ${t}" class="${state.team===t?'current-team':''}"><svg class="team-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${teamIcons[t]}</svg><span class="nav-label">${t==='Plane'?'Plane · Tất cả':'Team '+t}</span><span class="chevron" aria-hidden="true">›</span></summary><div class="team-children">${['calendar','dashboard'].map(p=>`<button data-team="${t}" data-view="${p}" class="${state.team===t&&state.page===p?'active':''}"><span>${pages[p][0]}</span>${pages[p][1]}</button>`).join('')}</div></details>`).join('');
+  $('#teamNav').innerHTML=teams.map(t=>`<details class="team-group" data-group="${t}" ${expandedTeams.has(t)?'open':''}><summary title="Team ${t}" aria-label="Team ${t}" class="${state.team===t?'current-team':''}"><svg class="team-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${teamIcons[t]}</svg><span class="nav-label">${'Team '+t}</span><span class="chevron" aria-hidden="true">›</span></summary><div class="team-children">${['calendar','dashboard'].map(p=>`<button data-team="${t}" data-view="${p}" class="${state.team===t&&state.page===p?'active':''}"><span>${pages[p][0]}</span>${pages[p][1]}</button>`).join('')}</div></details>`).join('');
   $$('[data-group]').forEach(d=>d.ontoggle=()=>{if(d.open)expandedTeams.add(d.dataset.group);else expandedTeams.delete(d.dataset.group)});
   $$('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));
   $$('[data-team]').forEach(b=>b.onclick=()=>go(b.dataset.view,b.dataset.team));
@@ -31,6 +31,10 @@ function go(page,team){const target=['calendar','dashboard'].includes(page)?'tea
 function applyRoute(){
   if(!state.connection&&location.hash!=='#settings'){location.hash='settings';return;}
   const parts=location.hash.slice(1).split('/');
+  if(parts[0]==='team'&&parts[1]==='plane'){
+    parts[1]='design';
+    history.replaceState(null,'','#'+parts.join('/'));
+  }
   const team=teams.find(t=>t.toLowerCase()===parts[1]);
   let page=parts[0],selected='';
   if(page==='team'&&team&&['calendar','dashboard'].includes(parts[2])){selected=team;page=parts[2]}
@@ -39,7 +43,7 @@ function applyRoute(){
   const dashboardEntry=changed&&page==='dashboard'&&state.period!=='week';
   const reload=(state.unscheduled&&page!=='calendar')||dashboardEntry;
   if(dashboardEntry)state.period='week';
-  if(selected==='Plane')state.project='MTG';state.page=page;state.team=selected;if(changed){state.reporter='';state.epic='';state.member=[];state.search='';$('#search').value=''}
+  state.page=page;state.team=selected;if(changed){state.reporter='';state.epic='';state.member=[];state.search='';$('#search').value=''}
   if(selected)expandedTeams.add(selected);
   if(reload)state.unscheduled=false;
   nav();render();
@@ -132,7 +136,7 @@ function render(){
   document.body.classList.toggle('dashboard-page',p==='dashboard');
   $('#filters').style.display=settingsPage?'none':'';
   $('#refresh').hidden=settingsPage;
-  const team=state.team==='Plane'?'Tất cả':state.team;
+  const team=state.team;
   const title=settingsPage?'Cài đặt':pages[p][1];
   $('#breadcrumb').textContent=(settingsPage?'Plane Hub':team)+' / '+title;
   $('#title').textContent=title+' '+team;
@@ -140,15 +144,9 @@ function render(){
   if(settingsPage){$('#notice').textContent='';settings();return;}
   planeView.prepare();controls();
   const tasks=filtered();
-  const missing=state.team!=='Plane'&&!teamRoster[state.team]?.length;
+  const missing=!teamRoster[state.team]?.length;
   const notice=$('#notice');
   notice.textContent=missing?'Chưa có danh sách thành viên của team này. ':planeView.loading()?$('#planeInfo').textContent+' · Đang cập nhật dữ liệu.':!tasks.length?'Không có task khớp khoảng ngày và bộ lọc hiện tại. ':'';
-  if((missing||!tasks.length)&&state.team!=='Plane'){
-    const link=document.createElement('a');
-    link.href='#team/plane/'+state.page;
-    link.textContent=' Xem Plane · Tất cả';
-    notice.append(link);
-  }
   $('#content').innerHTML=p==='calendar'?calendar(tasks):weeklyDashboard(tasks);
   if(p==='calendar'){
     
@@ -170,7 +168,7 @@ async function init(){
   state.teamConfig={teams:groups};state.connection=configured;
   $('#refresh').hidden=!configured;
   if(!configured)location.hash='settings';
-  else if(!teamByAccount.size)location.hash='team/plane/dashboard';
+
   applyRoute();
 }
 $('#settingsNav').onclick=()=>go('settings');
@@ -188,7 +186,7 @@ async function boot(){
   $('#notice').textContent='Đang tải dữ liệu từ máy chủ…';
   try{
     await window.planeDesktop.connect();
-    if(!location.hash||location.hash==='#settings')location.hash='team/plane/dashboard';
+    if(!location.hash||location.hash==='#settings')location.hash='team/design/dashboard';
   }catch(e){
     if(e.message!=='403')setTimeout(()=>{if(!state.connection)void boot()},30000);
     failure=e.message==='403'?'Quyền xem đã tắt.':e.message==='429'?'Plane đang giới hạn yêu cầu. Thử lại sau một phút.':'Chưa có bản dữ liệu từ máy chủ. Trang sẽ tự thử lại.';
